@@ -1,0 +1,54 @@
+name: APK Derle
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Bağımlılıkları kur
+        working-directory: app
+        run: npm ci
+
+      - name: Web dosyalarını Android projesine kopyala
+        working-directory: app
+        run: npx cap sync android
+
+      - name: APK derle
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../PiriServis.apk
+
+      - name: APK'yı sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: PiriServis-apk
+          path: PiriServis.apk
+
+      - name: Sürüm yayınla (telefondan indirmek için)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Piri Servis v1.0.${{ github.run_number }}
+          body: "Telefona kurmak için aşağıdaki **PiriServis.apk** dosyasını indirin."
+          files: PiriServis.apk
+          make_latest: true

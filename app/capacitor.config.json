@@ -1,12 +1,5 @@
 {
   "appId": "com.piribilgisayar.servis",
   "appName": "Piri Servis",
-  "webDir": "www",
-  "server": {
-    "androidScheme": "http",
-    "cleartext": true
-  },
-  "android": {
-    "allowMixedContent": true
-  }
+  "webDir": "www"
 }

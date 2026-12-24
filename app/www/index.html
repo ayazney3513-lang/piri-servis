@@ -656,7 +656,7 @@ async function loadList(reset, limit = 30) {
     lh.innerHTML = `${esc(label)} <span class="r muted" style="font-weight:500;font-size:13px">${listState.total} kayıt</span>`;
     $('#list').innerHTML = listState.items.length
       ? listState.items.map(itemHtml).join('') + (listState.items.length < listState.total ? `<button class="btn btn-o more" onclick="loadList(false)">Daha fazla göster</button>` : '')
-      : `<div class="empty">Kayıt bulunamadı.<br><br><a class="btn btn-g" href="#/yeni">${IC.plus} Yeni Cihaz Kaydı</a></div>`;
+      : (S.q ? noResultHtml(S.q, 'home') : `<div class="empty">Kayıt bulunamadı.<br><br><a class="btn btn-g" href="#/yeni">${IC.plus} Yeni Cihaz Kaydı</a></div>`);
   } catch (e) { if ($('#list')) $('#list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 function itemHtml(d) {
@@ -671,6 +671,7 @@ function itemHtml(d) {
 /* =================== Yeni / Düzenle =================== */
 async function viewForm(id, copyFrom) {
   let d = { customer: '', phone: '', model: '', sn: '', complaint: '', first_look: '', technician: S.user?.name || '', accessories: [], price: '' };
+  if (!id && window._prefill) { Object.assign(d, window._prefill); window._prefill = null; }
   if (id) { shell('', { title: 'Cihazı Düzenle' }); loading(); try { d = (await api('device', { id })).device; } catch (e) { return fail(e); } }
   const techOpts = ['<option value="">Seçiniz</option>'].concat(S.technicians.map(t => `<option ${t.name === d.technician ? 'selected' : ''}>${esc(t.name)}</option>`));
   if (d.technician && !S.technicians.some(t => t.name === d.technician)) techOpts.push(`<option selected>${esc(d.technician)}</option>`);
@@ -912,7 +913,7 @@ function viewParts() {
         $('#pres').innerHTML = r.items.length ? r.items.map(p => `<a class="item" href="#/cihaz/${p.device_id}">
           <div class="l1"><span class="part" style="padding:0;border:0"><span class="t">${esc(p.type)}</span></span><span>${fdate(p.date)}</span></div>
           <div class="l2"><span class="name">${esc([p.brand, p.model].filter(Boolean).join(' ') || '—')}</span></div>
-          <div class="l3">${p.sn ? 'SN: ' + esc(p.sn) + ' · ' : ''}#${p.device_id} ${esc(p.customer)} — ${esc(p.device_model || '')}</div></a>`).join('') : '<div class="empty">Sonuç yok.</div>';
+          <div class="l3">${p.sn ? 'SN: ' + esc(p.sn) + ' · ' : ''}#${p.device_id} ${esc(p.customer)} — ${esc(p.device_model || '')}</div></a>`).join('') : noResultHtml(q, 'parts');
       } catch (e) { fail(e); }
     }, 300);
   });
@@ -1236,7 +1237,27 @@ async function scanToSearch(inputId) {
   if (raw == null) return;
   const p = LabelParser.parseLabel(raw);
   const el = $('#' + inputId); if (!el) return;
-  el.value = p.sn || raw.trim(); el.dispatchEvent(new Event('input'));
+  const v = p.sn || raw.trim();
+  window._lastScan = Object.assign({ q: v }, p);
+  el.value = v; el.dispatchEvent(new Event('input'));
+}
+/** Aranan/okutulan kodla yeni cihaz kaydı aç */
+function newWithCode(q) {
+  const ls = window._lastScan && window._lastScan.q === q ? window._lastScan : LabelParser.parseLabel(q);
+  window._prefill = { sn: ls.sn || q, model: LabelParser.joinBrandModel(ls.brand, ls.model) };
+  location.hash = '#/yeni';
+}
+function goSearchDevices(q) { S.q = q; S.filter = 'all'; location.hash = '#/'; if (location.hash === '#/') viewHome(); }
+function noResultHtml(q, where) {
+  const qq = esc(q).replace(/'/g, '&#39;');
+  const js = JSON.stringify(q).replace(/"/g, '&quot;');
+  return `<div class="empty">
+    <div style="font-size:15px;color:var(--text);font-weight:700;margin-bottom:6px">“${qq}” bulunamadı</div>
+    <div style="font-size:13px;margin-bottom:14px">${where === 'parts' ? 'Parça Ara, sadece cihazlara takılmış parçalar arasında arar.' : 'Bu bilgiyle kayıtlı bir cihaz yok.'}</div>
+    <div class="row-btns" style="justify-content:center">
+      ${where === 'parts' ? `<button class="btn btn-o" onclick="goSearchDevices(${js})">${IC.search} Cihazlarda ara</button>` : ''}
+      <button class="btn btn-g" onclick="newWithCode(${js})">${IC.plus} Bu kodla yeni kayıt aç</button>
+    </div></div>`;
 }
 
 /* =================== Görünüm / Tema =================== */

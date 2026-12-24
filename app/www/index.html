@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b1f24">
+<meta name="theme-color" content="#ffffff">
 <title>Piri Servis</title>
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -11,7 +11,7 @@
    Kağıt gri zemin, mürekkep siyahı yazı, envanter etiketi sarısı yalnız işaretlerde. */
 :root{
   --paper:#eef0f2;--surface:#ffffff;--surface-2:#f5f6f8;--ink:#1b1f24;--ink-2:#5b636e;--rule:#dde1e6;--rule-strong:#c4cad1;
-  --accent:#f2b705;--on-accent:#1b1f24;--head-bg:#1b1f24;--head-ink:#f3f4f6;--head-ink-2:#9aa3ad;
+  --accent:#0d79d3;--on-accent:#ffffff;--head-bg:#ffffff;--head-ink:#1b1f24;--head-ink-2:#5b636e;--head-line:#dde1e6;--head-ok:#1e7f4f;--head-bad:#b3261e;--head-test:#9a6400;
   --ok:#1e7f4f;--bad:#b3261e;--warn:#9a6400;--info:#1f5fd6;
   --r-panel:10px;--r-ctl:7px;--r-tag:4px;
   /* eski adlar (şablonlarda kullanılan) */
@@ -22,7 +22,7 @@
 }
 html[data-theme=dark]{
   --paper:#0f1114;--surface:#181b1f;--surface-2:#20242a;--ink:#e8eaed;--ink-2:#98a1ab;--rule:#2a2f36;--rule-strong:#3a414b;
-  --head-bg:#1c2026;--head-ink:#eef0f2;--head-ink-2:#8b949e;
+  --head-bg:#1c2026;--head-ink:#eef0f2;--head-ink-2:#8b949e;--head-line:rgba(255,255,255,.14);--head-ok:#6fd3a0;--head-bad:#f0857c;--head-test:#e2b551;
   --ok:#55c58f;--bad:#f0857c;--warn:#e2b551;--info:#7fa9ff;--cyan:#5fc9dd;--cyan-fg:#5fc9dd;
   color-scheme:dark;
 }
@@ -41,17 +41,22 @@ a{color:inherit;text-decoration:none}
 
 /* Üst bar */
 .top{position:sticky;top:0;z-index:20;background:var(--head-bg);color:var(--head-ink);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--accent)}
-.brand{display:flex;flex-direction:column;line-height:1.1;flex:1;min-width:0}
+.brand{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.brand .logo{height:44px;width:auto;display:block;flex:none}
+.brand small{border-left:1px solid var(--head-line);padding-left:12px;line-height:1.3;white-space:normal!important;max-width:170px}
+.lg-d{display:none!important}
+html[data-theme=dark] .lg-l{display:none!important}
+html[data-theme=dark] .lg-d{display:block!important}
 .brand b{font-family:'IBM Plex Sans Condensed',sans-serif;font-size:22px;font-weight:700;letter-spacing:.01em}
 .brand b span{font-family:'IBM Plex Sans',sans-serif;font-size:15px;font-weight:400;margin-left:6px;color:var(--head-ink-2)}
 .brand small{font-size:12px;color:var(--head-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-.top .back,.top .ibtn{background:transparent;border:1px solid rgba(255,255,255,.14);color:var(--head-ink);width:36px;height:36px;border-radius:var(--r-ctl);display:grid;place-items:center;flex:none;cursor:pointer}
+.top .back,.top .ibtn{background:transparent;border:1px solid var(--head-line);color:var(--head-ink);width:36px;height:36px;border-radius:var(--r-ctl);display:grid;place-items:center;flex:none;cursor:pointer}
 .top .back svg,.top .ibtn svg{width:19px;height:19px}
 .top .title{font-size:16.5px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.conn{font-size:12px;font-weight:500;color:#f0857c;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:40px;padding:0 4px}
+.conn{font-size:12px;font-weight:500;color:var(--head-bad);white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:40px;padding:0 4px}
 .conn:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.conn.on{color:#6fd3a0}
-.conn.test{color:var(--accent)}
+.conn.on{color:var(--head-ok)}
+.conn.test{color:var(--head-test)}
 .card .conn{color:var(--bad)}.card .conn.on{color:var(--ok)}.card .conn.test{color:var(--warn)}
 .wrap{max-width:1100px;margin:0 auto;padding:14px}
 
@@ -216,8 +221,9 @@ html[data-theme=dark] .switch input:checked:before{background:var(--surface)}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* Giriş */
-.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--head-bg)}
-.login .box{background:var(--surface);border-radius:var(--r-panel);padding:22px;width:100%;max-width:380px}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--paper)}
+.login .logo img{height:64px;width:auto;margin-bottom:6px}
+.login .box{background:var(--surface);border-radius:var(--r-panel);padding:22px;width:100%;max-width:380px;border:1px solid var(--rule)}
 .login .logo{margin-bottom:14px}
 .login .logo b{font-family:'IBM Plex Sans Condensed',sans-serif;font-size:32px;font-weight:700;color:var(--ink)}
 .login .logo b span{font-family:'IBM Plex Sans',sans-serif;font-size:18px;font-weight:400;color:var(--ink-2);margin-left:6px}
@@ -241,7 +247,7 @@ html[data-theme=dark] .switch input:checked:before{background:var(--surface)}
 .opt{border:1px solid var(--rule-strong);border-radius:var(--r-ctl);padding:8px 6px;text-align:center;font-weight:500;font-size:13px;background:var(--surface);cursor:pointer}
 .opt.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
 .opt .pv{height:50px;border-radius:5px;margin-bottom:6px;border:1px solid var(--rule);overflow:hidden;display:flex;flex-direction:column}
-.opt .pv i{height:12px;background:#1b1f24;display:block;border-bottom:2px solid var(--accent)}
+.opt .pv i{height:12px;background:var(--pvh,#fff);display:block;border-bottom:2px solid var(--accent)}
 .opt .pv u{flex:1;display:block}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .sw{width:40px;height:40px;border-radius:var(--r-ctl);border:1px solid var(--rule-strong);cursor:pointer;display:grid;place-items:center;color:var(--sw-ink,#fff)}
@@ -553,12 +559,13 @@ const IC = {
 
 /* =================== Kabuk =================== */
 const app = $('#app');
+const LOGO = `<img class="logo lg-l" src="img/logo-light.png" alt="Piri Bilgisayar"><img class="logo lg-d" src="img/logo-dark.png" alt="Piri Bilgisayar">`;
 function shell(content, opts = {}) {
   const r = (location.hash || '#/').split('?')[0];
   const tab = opts.tab || '';
   const head = opts.title
     ? `<div class="top"><button class="back" onclick="goBack()" title="Geri">${IC.back}</button><div class="title">${esc(opts.title)}</div>${opts.right || ''}</div>`
-    : `<div class="top"><div class="brand"><b>${esc((S.settings.shop_name || 'Piri Bilgisayar').split(' ')[0])}<span>${esc((S.settings.shop_name || 'Piri Bilgisayar').split(' ').slice(1).join(' '))}</span></b><small>${esc(S.settings.shop_sub || 'Teknik servis takip')}</small></div>${connBadge()}${opts.right || ''}</div>`;
+    : `<div class="top"><div class="brand">${LOGO}<small>${esc(S.settings.shop_sub || 'Teknik servis takip')}</small></div>${connBadge()}${opts.right || ''}</div>`;
   app.innerHTML = head + `<div class="wrap">${content}</div>` + `
   <nav class="nav">
     <a href="#/" class="${tab === 'home' ? 'on' : ''}">${IC.home}<span>Ana sayfa</span></a>
@@ -595,7 +602,7 @@ function confirmBox(text, okText = 'Evet, sil', okCls = 'btn-r') {
 /* =================== Giriş =================== */
 function viewServer(msg = '') {
   app.innerHTML = `<div class="login"><div class="box">
-    <div class="logo"><b>Piri<span>Bilgisayar</span></b><div class="muted">Sunucu bağlantısı</div></div>
+    <div class="logo">${LOGO.replace(/class="logo /g, 'class="')}<div class="muted">Sunucu bağlantısı</div></div>
     ${msg ? `<div class="note-warn">${esc(msg)}</div>` : ''}
     <label class="f">Sunucu adresi</label>
     <input class="in" id="srv" inputmode="url" autocapitalize="off" placeholder="örn: 185.12.34.56" value="${esc(S.server || CFG.server || '')}">
@@ -624,7 +631,7 @@ function viewServer(msg = '') {
 }
 function viewLogin(needsSetup, msg = '') {
   app.innerHTML = `<div class="login"><div class="box">
-    <div class="logo"><b>Piri<span>Bilgisayar</span></b><div class="muted">${needsSetup ? 'İlk kurulum: yönetici hesabı' : 'Teknik servis takip'}</div></div>
+    <div class="logo">${LOGO.replace(/class="logo /g, 'class="')}<div class="muted">${needsSetup ? 'İlk kurulum: yönetici hesabı' : 'Teknik servis takip'}</div></div>
     ${msg ? `<div class="note-warn">${esc(msg)}</div>` : ''}
     ${needsSetup ? `<div class="note-warn">Sunucu yeni kuruldu. Kendi yönetici hesabınızı oluşturun. Diğer çalışanları daha sonra Menü'deki Kullanıcılar bölümünden eklersiniz.</div><label class="f">Adınız soyadınız</label><input class="in" id="nm" placeholder="örn: Muhammed Demir" autocapitalize="words">` : ''}
     <label class="f">Kullanıcı adı</label><input class="in" id="un" autocapitalize="off" autocomplete="username" value="${esc(LS.get('piri_last_user', ''))}">
@@ -1044,7 +1051,7 @@ function viewMenu() {
     ${act('viewServer()', 'server', 'Sunucu adresi', esc(base().replace(/^https?:\/\//, '').replace(/\/$/, '')))}
     ${act('logout()', 'out', 'Çıkış yap', '', 'color:var(--red)')}
   </div>
-  <div class="muted" style="text-align:center;font-size:12px">${esc(S.settings.shop_name || 'Piri Bilgisayar')} servis takip, sürüm 2.1<br>${DB ? DB.devices.length : 0} cihaz kaydı</div>
+  <div class="muted" style="text-align:center;font-size:12px">${esc(S.settings.shop_name || 'Piri Bilgisayar')} servis takip, sürüm 2.2<br>${DB ? DB.devices.length : 0} cihaz kaydı</div>
   `, { tab: 'menu' });
 }
 function viewSimpleList(table, title, placeholder) {
@@ -1319,30 +1326,30 @@ function noResultHtml(q, where) {
 }
 
 /* =================== Görünüm / Tema =================== */
-const ACCENTS = [['#f2b705', 'Etiket sarısı'], ['#8a929c', 'Gri']];
-const THEME = Object.assign({ mode: 'system', accent: '#f2b705', size: 'n' }, (() => { try { return JSON.parse(LS.get('piri_theme', '{}')) || {}; } catch (e) { return {}; } })());
+const ACCENTS = [['#0d79d3', 'Piri mavisi'], ['#f2b705', 'Etiket sarısı'], ['#8a929c', 'Gri']];
+const THEME = Object.assign({ mode: 'system', accent: '#0d79d3', size: 'n' }, (() => { try { return JSON.parse(LS.get('piri_theme', '{}')) || {}; } catch (e) { return {}; } })());
 const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 function isDark() { return THEME.mode === 'dark' || (THEME.mode === 'system' && darkMQ && darkMQ.matches); }
 function applyTheme() {
   const dark = isDark();
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  const ac = /^#[0-9a-f]{6}$/i.test(THEME.accent) && ACCENTS.some(a => a[0] === THEME.accent) ? THEME.accent : '#f2b705';
-  document.documentElement.style.setProperty('--accent', ac);
+  const ac = /^#[0-9a-f]{6}$/i.test(THEME.accent) && ACCENTS.some(a => a[0] === THEME.accent) ? THEME.accent : '#0d79d3';
+  document.documentElement.style.setProperty('--accent', dark && ac === '#0d79d3' ? '#2f8fe6' : ac);
   const n = parseInt(ac.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
   document.documentElement.style.setProperty('--on-accent', lum > 0.6 ? '#1b1f24' : '#ffffff');
   document.body.classList.toggle('big', THEME.size === 'l');
-  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#0b0d0f' : '#1b1f24';
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#1c2026' : '#ffffff';
   if (NATIVE && Plug.StatusBar) {
-    Plug.StatusBar.setStyle({ style: 'DARK' }).catch(() => {});
-    Plug.StatusBar.setBackgroundColor({ color: dark ? '#0b0d0f' : '#1b1f24' }).catch(() => {});
+    Plug.StatusBar.setStyle({ style: dark ? 'DARK' : 'LIGHT' }).catch(() => {});
+    Plug.StatusBar.setBackgroundColor({ color: dark ? '#1c2026' : '#ffffff' }).catch(() => {});
   }
 }
 function saveTheme() { LS.set('piri_theme', JSON.stringify(THEME)); applyTheme(); }
 if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', () => { if (THEME.mode === 'system') applyTheme(); });
 function toggleDark() { THEME.mode = isDark() ? 'light' : 'dark'; saveTheme(); route(); }
 function viewAppearance() {
-  const pv = (bg, card) => `<span class="pv" style="background:${bg}"><i></i><u style="margin:6px;border-radius:5px;background:${card}"></u></span>`;
-  const modes = [['light', 'Açık', pv('#eef0f2', '#fff')], ['dark', 'Koyu', pv('#111316', '#20242a')], ['system', 'Sistem', `<span class="pv" style="flex-direction:row"><u style="background:#eef0f2"></u><u style="background:#0f1114"></u></span>`]];
+  const pv = (bg, card, head = '#fff') => `<span class="pv" style="background:${bg};--pvh:${head}"><i></i><u style="margin:6px;border-radius:5px;background:${card}"></u></span>`;
+  const modes = [['light', 'Açık', pv('#eef0f2', '#fff')], ['dark', 'Koyu', pv('#0f1114', '#20242a', '#1c2026')], ['system', 'Sistem', `<span class="pv" style="flex-direction:row"><u style="background:#eef0f2"></u><u style="background:#0f1114"></u></span>`]];
   shell(`
   <div class="card"><div class="card-h">Tema</div><div class="card-b">
     <div class="opt-grid">${modes.map(([k, t, p]) => `<button class="opt ${THEME.mode === k ? 'on' : ''}" onclick="THEME.mode='${k}';saveTheme();viewAppearance()">${p}${t}</button>`).join('')}</div>
@@ -1443,7 +1450,7 @@ function viewMenuLocal() {
     ${row('#/gorunum', 'palette', 'Görünüm')}
     ${row('#/ayar', 'print', 'Firma ve fiş ayarları')}
   </div>
-  <div class="muted" style="text-align:center;font-size:12px">${esc(S.settings.shop_name || 'Piri Bilgisayar')} servis takip, sürüm 2.1, test modu<br>${DB.devices.length} cihaz kaydı</div>`, { tab: 'menu' });
+  <div class="muted" style="text-align:center;font-size:12px">${esc(S.settings.shop_name || 'Piri Bilgisayar')} servis takip, sürüm 2.2, test modu<br>${DB.devices.length} cihaz kaydı</div>`, { tab: 'menu' });
 }
 async function resetLocal() {
   if (!(await confirmBox('Test modundaki tüm kayıtlar silinip örnek kayıtlar yeniden yüklenecek.', 'Sıfırla'))) return;

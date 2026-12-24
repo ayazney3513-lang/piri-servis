@@ -12,7 +12,7 @@ function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.sh
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 860, minWidth: 420, minHeight: 600, icon, title: 'Piri Servis', backgroundColor: '#0f172a', autoHideMenuBar: true,
+    width: 1280, height: 860, minWidth: 420, minHeight: 600, icon, title: 'Piri Servis', backgroundColor: '#eef0f2', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));

@@ -1,7 +1,7 @@
 {
   "name": "piri-servis-windows",
   "productName": "Piri Servis",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Piri Bilgisayar Teknik Servis Takip",
   "author": "Piri Bilgisayar",
   "main": "main.js",

@@ -27,7 +27,7 @@
   /* Varsayılan durumlar: [eski ad, yeni ad, renk, grup, eski renk] */
   const STATUS_SEED = [
     ['Servise Giriş Yaptı', 'Servise giriş yaptı', '#6b7380', 'active', '#6c757d'],
-    ['İnceleniyor', 'İnceleniyor', '#2b6cb0', 'active', '#0d6efd'],
+    ['İnceleniyor', 'İnceleniyor', '#40618f', 'active', '#0d6efd'],
     ['Parça Bekleniyor', 'Parça bekleniyor', '#c76a12', 'waiting', '#fd7e14'],
     ['Müşteri Onayı Bekleniyor', 'Müşteri onayı bekleniyor', '#8a6d1d', 'active', '#ffc107'],
     ['Garantiye Gönderildi', 'Garantiye gönderildi', '#6a4bc4', 'warranty', '#6f42c1'],
@@ -49,6 +49,8 @@
       const m = STATUS_SEED.find(x => x[0] === s.name);
       if (m) { s.name = m[1]; if (String(s.color).toLowerCase() === m[4]) s.color = m[2]; changed = true; }
     });
+    // 2.1'deki "İnceleniyor" mavisi logodaki maviyle karışıyordu
+    (DB.statuses || []).forEach(s => { if (s.name === 'İnceleniyor' && String(s.color).toLowerCase() === '#2b6cb0') { s.color = '#40618f'; changed = true; } });
     const accMap = {}; ACC_SEED.forEach(x => { if (x[0] !== x[1]) accMap[x[0]] = x[1]; });
     (DB.accessories || []).forEach(a => { if (accMap[a.name]) { a.name = accMap[a.name]; changed = true; } });
     (DB.devices || []).forEach(d => { if (Array.isArray(d.accessories) && d.accessories.some(x => accMap[x])) { d.accessories = d.accessories.map(x => accMap[x] || x); d._mig = 1; changed = true; } });

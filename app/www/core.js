@@ -11,8 +11,8 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   }
   function freshDB() {
-    const st = [['Servise Giriş Yaptı', '#6c757d', 'active'], ['İnceleniyor', '#0d6efd', 'active'], ['Parça Bekleniyor', '#fd7e14', 'waiting'], ['Müşteri Onayı Bekleniyor', '#ffc107', 'active'], ['Garantiye Gönderildi', '#6f42c1', 'warranty'], ['Onarım Tamamlandı', '#198754', 'done'], ['Teslim Edildi', '#0dcaf0', 'delivered'], ['İade Edildi', '#dc3545', 'returned']];
-    const acc = ['Kablosuz Klavye', 'Kablolu Klavye', 'Notebook Çantası', 'Notebook Adaptörü', 'Notebook Bataryası', 'Power Kablo', 'Usb Kablo', 'HDMI Kablo', 'Vga Kablo', 'Saklama Poşeti', 'Adaptör', 'Kulaklık', 'Hoparlör', 'USB Wifi Alıcı', 'USB bluetooth Alıcı', 'Kablosuz Mouse', 'Kablolu Mouse', 'USB Mouse Alıcı'];
+    const st = STATUS_SEED.map(x => [x[1], x[2], x[3]]);
+    const acc = ACC_SEED.map(x => x[1]);
     return {
       seq: {}, devices: [], history: [], parts: [], technicians: [],
       accessories: acc.map((n, i) => ({ id: i + 1, name: n })),
@@ -23,6 +23,36 @@
         wa_template: 'Sayın {musteri}, {cihaz} cihazınızın durumu: {durum}. Ücret: {ucret}. {firma}'
       }
     };
+  }
+  /* Varsayılan durumlar: [eski ad, yeni ad, renk, grup, eski renk] */
+  const STATUS_SEED = [
+    ['Servise Giriş Yaptı', 'Servise giriş yaptı', '#6b7380', 'active', '#6c757d'],
+    ['İnceleniyor', 'İnceleniyor', '#2b6cb0', 'active', '#0d6efd'],
+    ['Parça Bekleniyor', 'Parça bekleniyor', '#c76a12', 'waiting', '#fd7e14'],
+    ['Müşteri Onayı Bekleniyor', 'Müşteri onayı bekleniyor', '#8a6d1d', 'active', '#ffc107'],
+    ['Garantiye Gönderildi', 'Garantiye gönderildi', '#6a4bc4', 'warranty', '#6f42c1'],
+    ['Onarım Tamamlandı', 'Onarım tamamlandı', '#1e7f4f', 'done', '#198754'],
+    ['Teslim Edildi', 'Teslim edildi', '#0e6f7c', 'delivered', '#0dcaf0'],
+    ['İade Edildi', 'İade edildi', '#b3261e', 'returned', '#dc3545'],
+  ];
+  /* Varsayılan aksesuarlar: [eski ad, yeni ad] */
+  const ACC_SEED = [
+    ['Kablosuz Klavye', 'Kablosuz klavye'], ['Kablolu Klavye', 'Kablolu klavye'], ['Notebook Çantası', 'Notebook çantası'], ['Notebook Adaptörü', 'Notebook adaptörü'],
+    ['Notebook Bataryası', 'Notebook bataryası'], ['Power Kablo', 'Güç kablosu'], ['Usb Kablo', 'USB kablo'], ['HDMI Kablo', 'HDMI kablo'], ['Vga Kablo', 'VGA kablo'],
+    ['Saklama Poşeti', 'Saklama poşeti'], ['Adaptör', 'Adaptör'], ['Kulaklık', 'Kulaklık'], ['Hoparlör', 'Hoparlör'], ['USB Wifi Alıcı', 'USB Wi-Fi alıcı'],
+    ['USB bluetooth Alıcı', 'USB Bluetooth alıcı'], ['Kablosuz Mouse', 'Kablosuz mouse'], ['Kablolu Mouse', 'Kablolu mouse'], ['USB Mouse Alıcı', 'USB mouse alıcı'],
+  ];
+  /** Eski varsayılan adları/renkleri yenilerine çevirir. Kullanıcının değiştirdiklerine dokunmaz. */
+  function migrate(DB) {
+    let changed = false;
+    (DB.statuses || []).forEach(s => {
+      const m = STATUS_SEED.find(x => x[0] === s.name);
+      if (m) { s.name = m[1]; if (String(s.color).toLowerCase() === m[4]) s.color = m[2]; changed = true; }
+    });
+    const accMap = {}; ACC_SEED.forEach(x => { if (x[0] !== x[1]) accMap[x[0]] = x[1]; });
+    (DB.accessories || []).forEach(a => { if (accMap[a.name]) { a.name = accMap[a.name]; changed = true; } });
+    (DB.devices || []).forEach(d => { if (Array.isArray(d.accessories) && d.accessories.some(x => accMap[x])) { d.accessories = d.accessories.map(x => accMap[x] || x); d._mig = 1; changed = true; } });
+    return changed;
   }
   const num = v => { let t = String(v == null ? '' : v).trim().replace(/[^\d.,-]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); return parseFloat(t) || 0; };
   const str = v => (v == null ? '' : String(v)).trim();
@@ -132,7 +162,7 @@
         if (f.first_look) t += ' İlk Görüş: ' + f.first_look;
         DB.history.push({ id: nextId('history'), device_id: d.id, date: ts(), tech: f.technician || (u ? u.name : ''), status_id: sid, text: t, by: u ? u.name : '' });
         stamp(d, u);
-        notify({ kind: 'new', id: d.id, title: '🆕 Yeni kayıt #' + d.id, body: [d.customer, d.model].filter(Boolean).join(' — ') });
+        notify({ kind: 'new', id: d.id, title: 'Yeni kayıt #' + d.id, body: [d.customer, d.model].filter(Boolean).join(', ') });
         return { id: d.id };
       },
       device_patch(x, u) {
@@ -158,7 +188,7 @@
         DB.devices.push(d);
         DB.history.push({ id: nextId('history'), device_id: d.id, date: ts(), tech: u ? u.name : '', status_id: sid, text: 'Cihaz servise giriş yaptı. (#' + s.id + ' kaydından kopyalandı)', by: u ? u.name : '' });
         stamp(d, u);
-        notify({ kind: 'new', id: d.id, title: '🆕 Yeni kayıt #' + d.id, body: [d.customer, d.model].filter(Boolean).join(' — ') });
+        notify({ kind: 'new', id: d.id, title: 'Yeni kayıt #' + d.id, body: [d.customer, d.model].filter(Boolean).join(', ') });
         return { id: d.id };
       },
       history_save(x, u) {
@@ -175,7 +205,7 @@
         }
         const d = getDev(dev), before = d.status_id;
         syncStatus(dev); stamp(d, u);
-        if (+before !== +d.status_id) notify({ kind: 'status', id: d.id, title: '#' + d.id + ' ' + d.customer, body: 'Durum: ' + stOf(d.status_id).name });
+        if (+before !== +d.status_id) notify({ kind: 'status', id: d.id, title: '#' + d.id + ' ' + d.customer, body: stOf(d.status_id).name });
         return {};
       },
       history_delete({ id }, u) {
@@ -239,7 +269,7 @@
     return { A, run, READS, stOf, getDev, sortedStatuses };
   }
 
-  const api = { ts, freshDB, create, num };
+  const api = { ts, freshDB, create, num, migrate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PiriCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

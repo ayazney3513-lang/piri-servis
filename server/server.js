@@ -57,6 +57,13 @@ const qInsP = sql.prepare('INSERT OR REPLACE INTO parts(id,device_id,data) VALUE
 const qMeta = sql.prepare('INSERT OR REPLACE INTO meta(key,data) VALUES(?,?)');
 function saveMeta() { META_KEYS.forEach(k => qMeta.run(k, JSON.stringify(DB[k]))); }
 if (!sql.prepare("SELECT 1 FROM meta WHERE key='statuses'").get()) saveMeta();
+// Eski varsayılan durum/aksesuar adlarını ve renklerini güncelle (bir kez)
+if (Core.migrate && Core.migrate(DB)) {
+  sql.exec('BEGIN');
+  DB.devices.filter(d => d._mig).forEach(d => { delete d._mig; qUpDev.run(d.id, JSON.stringify(d)); });
+  saveMeta(); sql.exec('COMMIT');
+  console.log('Varsayılan durum ve aksesuar adları güncellendi.');
+}
 function devBundle(id) {
   return { d: DB.devices.find(x => +x.id === +id), h: DB.history.filter(x => +x.device_id === +id), p: DB.parts.filter(x => +x.device_id === +id) };
 }

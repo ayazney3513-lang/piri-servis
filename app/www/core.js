@@ -33,7 +33,7 @@
     ['Garantiye Gönderildi', 'Garantiye gönderildi', '#6a4bc4', 'warranty', '#6f42c1'],
     ['Onarım Tamamlandı', 'Onarım tamamlandı', '#1e7f4f', 'done', '#198754'],
     ['Teslim Edildi', 'Teslim edildi', '#0e6f7c', 'delivered', '#0dcaf0'],
-    ['İade Edildi', 'İade edildi', '#b3261e', 'returned', '#dc3545'],
+    ['İade Edildi', 'İade edildi', '#8a5a44', 'returned', '#dc3545'],
   ];
   /* Varsayılan aksesuarlar: [eski ad, yeni ad] */
   const ACC_SEED = [
@@ -50,7 +50,7 @@
       if (m) { s.name = m[1]; if (String(s.color).toLowerCase() === m[4]) s.color = m[2]; changed = true; }
     });
     // 2.1'deki "İnceleniyor" mavisi logodaki maviyle karışıyordu
-    (DB.statuses || []).forEach(s => { if (s.name === 'İnceleniyor' && String(s.color).toLowerCase() === '#2b6cb0') { s.color = '#40618f'; changed = true; } });
+    (DB.statuses || []).forEach(s => { if (s.name === 'İnceleniyor' && String(s.color).toLowerCase() === '#2b6cb0') { s.color = '#40618f'; changed = true; } if (s.name === 'İade edildi' && String(s.color).toLowerCase() === '#b3261e') { s.color = '#8a5a44'; changed = true; } });
     const accMap = {}; ACC_SEED.forEach(x => { if (x[0] !== x[1]) accMap[x[0]] = x[1]; });
     (DB.accessories || []).forEach(a => { if (accMap[a.name]) { a.name = accMap[a.name]; changed = true; } });
     (DB.devices || []).forEach(d => { if (Array.isArray(d.accessories) && d.accessories.some(x => accMap[x])) { d.accessories = d.accessories.map(x => accMap[x] || x); d._mig = 1; changed = true; } });
@@ -160,8 +160,8 @@
         const d = Object.assign({ id: nextId('devices'), created: ts(), created_by: u ? u.name : '', status_id: sid, payment: 'unpaid', payment_note: '', invoice: 0, private_note: '' }, f);
         DB.devices.push(d);
         let t = 'Cihaz servise giriş yaptı.';
-        if (f.complaint) t += ' Müşteri Şikayeti: ' + f.complaint + '.';
-        if (f.first_look) t += ' İlk Görüş: ' + f.first_look;
+        if (f.complaint) t += ' Müşteri şikayeti: ' + f.complaint + '.';
+        if (f.first_look) t += ' İlk görüş: ' + f.first_look;
         DB.history.push({ id: nextId('history'), device_id: d.id, date: ts(), tech: f.technician || (u ? u.name : ''), status_id: sid, text: t, by: u ? u.name : '' });
         stamp(d, u);
         notify({ kind: 'new', id: d.id, title: 'Yeni kayıt #' + d.id, body: [d.customer, d.model].filter(Boolean).join(', ') });

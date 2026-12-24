@@ -4,3 +4,8 @@ app/android/build/
 app/android/.gradle/
 server/data/
 *.apk
+windows/node_modules/
+windows/dist/
+windows/app/
+server/node_modules/
+server/data/

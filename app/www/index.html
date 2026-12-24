@@ -35,6 +35,11 @@ a{color:var(--primary);text-decoration:none}
 .brand b span{font-size:15px;font-weight:600;margin-left:4px;opacity:.9}
 .brand small{font-size:11.5px;opacity:.65;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .back{background:rgba(255,255,255,.1);border:0;color:#fff;width:36px;height:36px;border-radius:12px;font-size:22px;line-height:1;display:grid;place-items:center;flex:none}
+.conn{font-size:11px;font-weight:700;padding:5px 9px;border-radius:20px;background:rgba(239,68,68,.18);color:#fca5a5;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.conn:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.conn.on{background:rgba(34,197,94,.16);color:#86efac}
+.card .conn{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red-fg)}
+.card .conn.on{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green-fg)}
 .top .title{font-size:17px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .ibtn{background:rgba(255,255,255,.1);border:0;color:#fff;width:38px;height:38px;border-radius:12px;display:grid;place-items:center}
 .top .ibtn svg{width:20px;height:20px}
@@ -221,6 +226,8 @@ html[data-theme=dark] .toast{background:#e6ebf2;color:#0f172a}
 </head>
 <body>
 <div id="app"></div>
+<script src="config.js"></script>
+<script src="core.js"></script>
 <script src="scanner.js"></script>
 
 <script>
@@ -236,213 +243,167 @@ const LS = {
 };
 const S = { server: '', token: '', user: null, settings: {}, technicians: [], accessories: [], statuses: [], stats: {}, filter: 'active', q: '' };
 
-/* =================== Yerel Veritabanı (telefonda) =================== */
-const DBKEY = 'piri_db_v1';
-let DB = null;
-function ts(d = new Date()) { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
-function freshDB() {
-  const st = [['Servise Giriş Yaptı', '#6c757d', 'active'], ['İnceleniyor', '#0d6efd', 'active'], ['Parça Bekleniyor', '#fd7e14', 'waiting'], ['Müşteri Onayı Bekleniyor', '#ffc107', 'active'], ['Garantiye Gönderildi', '#6f42c1', 'warranty'], ['Onarım Tamamlandı', '#198754', 'done'], ['Teslim Edildi', '#0dcaf0', 'delivered'], ['İade Edildi', '#dc3545', 'returned']];
-  const acc = ['Kablosuz Klavye', 'Kablolu Klavye', 'Notebook Çantası', 'Notebook Adaptörü', 'Notebook Bataryası', 'Power Kablo', 'Usb Kablo', 'HDMI Kablo', 'Vga Kablo', 'Saklama Poşeti', 'Adaptör', 'Kulaklık', 'Hoparlör', 'USB Wifi Alıcı', 'USB bluetooth Alıcı', 'Kablosuz Mouse', 'Kablolu Mouse', 'USB Mouse Alıcı'];
-  return {
-    v: 1, seq: {}, devices: [], history: [], parts: [], technicians: [],
-    accessories: acc.map((n, i) => ({ id: i + 1, name: n })),
-    statuses: st.map((s, i) => ({ id: i + 1, name: s[0], color: s[1], kind: s[2], sort: i + 1 })),
-    settings: { shop_name: 'Piri Bilgisayar', shop_sub: 'Bilgisayar ve Güvenlik Sistemleri', shop_phone: '', shop_address: '', user_name: '',
-      receipt_note: 'Teslim tarihinden itibaren 30 gün içinde alınmayan cihazlardan firmamız sorumlu değildir.',
-      wa_template: 'Sayın {musteri}, {cihaz} cihazınızın durumu: {durum}. Ücret: {ucret}. {firma}' },
-    lastBackup: null
-  };
-}
-async function loadDB() {
-  let raw = null;
-  if (NATIVE && Plug.Preferences) { try { raw = (await Plug.Preferences.get({ key: DBKEY })).value; } catch (e) {} }
-  if (!raw) raw = LS.get(DBKEY);
-  try { DB = raw ? JSON.parse(raw) : null; } catch (e) { DB = null; }
-}
-function saveDB() {
-  const s = JSON.stringify(DB);
-  LS.set(DBKEY, s);
-  if (NATIVE && Plug.Preferences) Plug.Preferences.set({ key: DBKEY, value: s }).catch(() => toast('Kaydedilemedi!', true));
-}
-function nextId(t) {
-  const cur = DB.seq[t] || DB[t].reduce((m, x) => Math.max(m, +x.id), 0);
-  DB.seq[t] = cur + 1;
-  return DB.seq[t];
-}
-function err(m) { throw new Error(m); }
-const num = v => { let t = String(v == null ? '' : v).trim().replace(/[^\d.,-]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); return parseFloat(t) || 0; };
-const stOf = id => DB.statuses.find(s => +s.id === +id) || { name: '', color: '#6c757d', kind: 'active' };
-function matchF(d, f) {
-  const k = stOf(d.status_id).kind;
-  switch (f) {
-    case 'active': return k !== 'delivered' && k !== 'returned';
-    case 'waiting': case 'done': case 'delivered': case 'returned': case 'warranty': return k === f;
-    case 'unpaid': return d.payment === 'unpaid';
-    case 'paid': return d.payment === 'paid';
-    case 'invoice': return !!+d.invoice;
-    default: return true;
-  }
-}
-function withSt(d) { const s = stOf(d.status_id); return Object.assign({}, d, { status_name: s.name, status_color: s.color, status_kind: s.kind }); }
-function getDev(id) { const d = DB.devices.find(x => +x.id === +id); if (!d) err('Kayıt bulunamadı'); return d; }
-function syncStatus(devId) {
-  const h = DB.history.filter(x => +x.device_id === +devId && x.status_id).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id)[0];
-  if (h) { const d = getDev(devId); d.status_id = +h.status_id; d.updated = ts(); }
-}
-function firstStatus() { return DB.statuses.slice().sort((a, b) => a.sort - b.sort || a.id - b.id)[0].id; }
-function sortedStatuses() { return DB.statuses.slice().sort((a, b) => (+a.sort) - (+b.sort) || a.id - b.id); }
+/* =================== Sunucu Bağlantısı & Canlı Veri =================== */
+const CFG = window.PIRI_CONFIG || {};
+const DESKTOP = window.piriDesktop || null;
+const CACHE_KEY = 'piri_cache_v2';
+let DB = null, CORE = null, VER = 0, WS = null, wsTimer = null, wsBackoff = 1000, ONLINE = [];
+S.server = LS.get('piri_server') || CFG.server || '';
+S.token = LS.get('piri_token', '');
+S.conn = false;
+function ts() { return PiriCore.ts(); }
 
-const LOCAL = {
-  bootstrap() {
-    return { user: { name: DB.settings.user_name || '', is_admin: 1 }, settings: DB.settings, technicians: DB.technicians.slice().sort((a, b) => a.name.localeCompare(b.name, 'tr')),
-      accessories: DB.accessories, statuses: sortedStatuses(), stats: LOCAL.stats().stats };
-  },
-  stats() {
-    const r = {};
-    ['active', 'waiting', 'done', 'delivered', 'returned', 'unpaid', 'paid', 'invoice', 'warranty', 'all'].forEach(f => r[f] = DB.devices.filter(d => matchF(d, f)).length);
-    return { stats: r };
-  },
-  devices({ f = 'active', q = '', offset = 0, limit = 30 }) {
-    let list;
-    if (q) {
-      const ql = q.toLocaleLowerCase('tr');
-      list = DB.devices.filter(d => String(d.id) === q || ['customer', 'phone', 'model', 'sn'].some(k => String(d[k] || '').toLocaleLowerCase('tr').includes(ql)));
-    } else list = DB.devices.filter(d => matchF(d, f));
-    list = list.slice().sort((a, b) => b.id - a.id);
-    return { total: list.length, items: list.slice(offset, offset + limit).map(withSt) };
-  },
-  device({ id }) {
-    const d = withSt(getDev(id));
-    d.history = DB.history.filter(h => +h.device_id === +id).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id)
-      .map(h => { const s = h.status_id ? stOf(h.status_id) : null; return Object.assign({}, h, { status_name: s ? s.name : '', status_color: s ? s.color : '' }); });
-    d.parts = DB.parts.filter(p => +p.device_id === +id).sort((a, b) => a.id - b.id);
-    return { device: d };
-  },
-  device_save(x) {
-    const f = { customer: (x.customer || '').trim(), phone: (x.phone || '').trim(), model: (x.model || '').trim(), sn: (x.sn || '').trim(), complaint: (x.complaint || '').trim(),
-      first_look: (x.first_look || '').trim(), technician: x.technician || '', accessories: x.accessories || [], price: num(x.price) };
-    if (!f.customer) err('Müşteri adı zorunlu.');
-    if (+x.id) { Object.assign(getDev(x.id), f, { updated: ts() }); saveDB(); return { id: +x.id }; }
-    const sid = firstStatus();
-    const d = Object.assign({ id: nextId('devices'), created: ts(), updated: ts(), status_id: sid, payment: 'unpaid', payment_note: '', invoice: 0, private_note: '' }, f);
-    DB.devices.push(d);
-    let t = 'Cihaz servise giriş yaptı.';
-    if (f.complaint) t += ' Müşteri Şikayeti: ' + f.complaint + '.';
-    if (f.first_look) t += ' İlk Görüş: ' + f.first_look;
-    DB.history.push({ id: nextId('history'), device_id: d.id, date: ts(), tech: f.technician || DB.settings.user_name || '', status_id: sid, text: t });
-    saveDB(); return { id: d.id };
-  },
-  device_patch(x) {
-    const d = getDev(x.id);
-    if ('private_note' in x) d.private_note = x.private_note;
-    if ('payment' in x) d.payment = ['paid', 'unpaid', 'free'].includes(x.payment) ? x.payment : 'unpaid';
-    if ('payment_note' in x) d.payment_note = x.payment_note;
-    if ('invoice' in x) d.invoice = x.invoice ? 1 : 0;
-    if ('price' in x) d.price = num(x.price);
-    d.updated = ts(); saveDB(); return {};
-  },
-  device_delete({ id }) {
+function base() {
+  if (S.server) return S.server.replace(/\/*$/, '/');
+  if (!NATIVE && !DESKTOP && /^https?:$/.test(location.protocol)) return new URL('./', location.href).href;
+  return '';
+}
+function normServer(u) {
+  u = (u || '').trim(); if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
+  try { const x = new URL(u); if (!x.port && x.protocol === 'http:') x.port = '8090'; return (x.origin + x.pathname).replace(/\/*$/, '/'); } catch (e) { return u; }
+}
+async function http(path, body, opts = {}) {
+  let res;
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), opts.timeout || 20000);
+  try {
+    res = await fetch(base() + 'api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': S.token || '' }, body: JSON.stringify(body || {}), signal: ctl.signal });
+  } catch (e) { throw new Error('Sunucuya ulaşılamıyor. İnternet bağlantınızı kontrol edin.'); }
+  finally { clearTimeout(t); }
+  let j; try { j = await res.json(); } catch (e) { throw new Error('Sunucudan geçersiz yanıt geldi (' + res.status + ').'); }
+  if (res.status === 401 && S.token && !opts.noLogout) { logout(true); }
+  if (!j.ok) throw new Error(j.error || 'Hata');
+  return j;
+}
+function setDB(db) { DB = db; CORE = PiriCore.create(DB); refreshMeta(); }
+function refreshMeta() { Object.assign(S, CORE.A.meta(), { stats: CORE.A.stats().stats }); }
+let cacheT;
+function saveCache() { clearTimeout(cacheT); cacheT = setTimeout(() => LS.set(CACHE_KEY, JSON.stringify({ ver: VER, db: DB, user: S.user, server: base() })), 1000); }
+
+/** Okumalar telefondaki anlık kopyadan (hızlı, donmaz); değişiklikler sunucuya gider */
+async function api(action, data = {}) {
+  if (!CORE) throw new Error('Veriler henüz yüklenmedi.');
+  if (CORE.READS.includes(action)) return Object.assign({ ok: true }, CORE.A[action](data || {}));
+  const r = await http('do', { action, data });
+  if (r.chg) applyChange(r.chg, false);
+  return r;
+}
+/** Sunucudan gelen değişikliği kopyaya uygular */
+function applyChange(m, fromLive) {
+  if (!DB) return;
+  for (const b of m.devs || []) {
+    const id = +b.d.id;
+    const i = DB.devices.findIndex(x => +x.id === id);
+    if (i >= 0) DB.devices[i] = b.d; else DB.devices.push(b.d);
+    DB.history = DB.history.filter(h => +h.device_id !== id).concat(b.h || []);
+    DB.parts = DB.parts.filter(p => +p.device_id !== id).concat(b.p || []);
+  }
+  for (const id of m.del || []) {
     DB.devices = DB.devices.filter(d => +d.id !== +id);
     DB.history = DB.history.filter(h => +h.device_id !== +id);
     DB.parts = DB.parts.filter(p => +p.device_id !== +id);
-    saveDB(); return {};
-  },
-  device_copy({ id }) {
-    const s = getDev(id), sid = firstStatus();
-    const d = Object.assign({}, s, { id: nextId('devices'), created: ts(), updated: ts(), status_id: sid, payment: 'unpaid', payment_note: '', invoice: 0, private_note: '', accessories: (s.accessories || []).slice() });
-    DB.devices.push(d);
-    DB.history.push({ id: nextId('history'), device_id: d.id, date: ts(), tech: DB.settings.user_name || '', status_id: sid, text: 'Cihaz servise giriş yaptı. (#' + s.id + ' kaydından kopyalandı)' });
-    saveDB(); return { id: d.id };
-  },
-  history_save(x) {
-    let date = (x.date || '').replace('T', ' ');
-    if (!date) date = ts(); else if (date.length === 16) date += ':00';
-    const sid = x.status_id ? +x.status_id : null;
-    let dev = +x.device_id;
-    if (+x.id) {
-      const h = DB.history.find(h => +h.id === +x.id); if (!h) err('İşlem bulunamadı');
-      Object.assign(h, { date, tech: x.tech || '', status_id: sid, text: x.text || '' }); dev = +h.device_id;
-    } else {
-      getDev(dev);
-      DB.history.push({ id: nextId('history'), device_id: dev, date, tech: x.tech || '', status_id: sid, text: x.text || '' });
-    }
-    syncStatus(dev); saveDB(); return {};
-  },
-  history_delete({ id }) {
-    const h = DB.history.find(h => +h.id === +id); if (!h) return {};
-    DB.history = DB.history.filter(x => x !== h);
-    syncStatus(h.device_id); saveDB(); return {};
-  },
-  part_save(x) {
-    if (!x.type) err('Parça tipi seçin.');
-    getDev(x.device_id);
-    DB.parts.push({ id: nextId('parts'), device_id: +x.device_id, date: ts(), type: x.type, brand: (x.brand || '').trim(), model: (x.model || '').trim(), sn: (x.sn || '').trim(), note: (x.note || '').trim() });
-    saveDB(); return {};
-  },
-  part_delete({ id }) { DB.parts = DB.parts.filter(p => +p.id !== +id); saveDB(); return {}; },
-  parts_search({ q }) {
-    const ql = (q || '').toLocaleLowerCase('tr');
-    const items = DB.parts.filter(p => ['sn', 'brand', 'model', 'type', 'note'].some(k => String(p[k] || '').toLocaleLowerCase('tr').includes(ql)))
-      .sort((a, b) => b.id - a.id).slice(0, 100)
-      .map(p => { const d = DB.devices.find(d => +d.id === +p.device_id) || {}; return Object.assign({}, p, { customer: d.customer || '?', device_model: d.model || '' }); });
-    return { items };
-  },
-  report({ month }) {
-    const m = month || ts().slice(0, 7);
-    const inM = d => (d.created || '').startsWith(m);
-    const kindHist = k => new Set(DB.history.filter(h => h.date.startsWith(m) && h.status_id && stOf(h.status_id).kind === k).map(h => h.device_id)).size;
-    const sum = arr => arr.reduce((t, d) => t + (+d.price || 0), 0);
-    const mDev = DB.devices.filter(inM);
-    const byTech = {};
-    mDev.forEach(d => { const n = d.technician || 'Belirtilmemiş'; byTech[n] = byTech[n] || { name: n, c: 0, total: 0 }; byTech[n].c++; if (d.payment === 'paid') byTech[n].total += +d.price || 0; });
-    const months = {};
-    const start = new Date(); start.setDate(1); start.setMonth(start.getMonth() - 11);
-    const startS = ts(start).slice(0, 7);
-    DB.devices.forEach(d => { const k = (d.created || '').slice(0, 7); if (k >= startS) { months[k] = months[k] || { m: k, c: 0, total: 0 }; months[k].c++; if (d.payment === 'paid') months[k].total += +d.price || 0; } });
-    return { report: {
-      month: m, new: mDev.length, delivered: kindHist('delivered'), done: kindHist('done'),
-      paid_sum: sum(mDev.filter(d => d.payment === 'paid')), unpaid_sum: sum(mDev.filter(d => d.payment === 'unpaid')),
-      unpaid_all: sum(DB.devices.filter(d => d.payment === 'unpaid' && stOf(d.status_id).kind !== 'returned')),
-      by_tech: Object.values(byTech).sort((a, b) => b.c - a.c),
-      by_status: sortedStatuses().map(s => ({ name: s.name, color: s.color, c: DB.devices.filter(d => +d.status_id === +s.id).length })),
-      months: Object.values(months).sort((a, b) => a.m < b.m ? -1 : 1)
-    } };
-  },
-  list_save({ table, id, name }) {
-    if (!['technicians', 'accessories'].includes(table)) err('Geçersiz liste');
-    name = (name || '').trim(); if (!name) err('Ad boş olamaz.');
-    if (+id) { const it = DB[table].find(x => +x.id === +id); if (it) it.name = name; }
-    else DB[table].push({ id: nextId(table), name });
-    saveDB(); return {};
-  },
-  list_delete({ table, id }) {
-    if (!['technicians', 'accessories'].includes(table)) err('Geçersiz liste');
-    DB[table] = DB[table].filter(x => +x.id !== +id); saveDB(); return {};
-  },
-  status_save(x) {
-    const kinds = ['active', 'waiting', 'done', 'delivered', 'returned', 'warranty'];
-    const v = { name: (x.name || '').trim(), color: x.color || '#6c757d', kind: kinds.includes(x.kind) ? x.kind : 'active', sort: +x.sort || 0 };
-    if (!v.name) err('Durum adı boş olamaz.');
-    if (+x.id) Object.assign(DB.statuses.find(s => +s.id === +x.id), v);
-    else DB.statuses.push(Object.assign({ id: nextId('statuses') }, v));
-    saveDB(); return {};
-  },
-  status_delete({ id }) {
-    const used = new Set(DB.devices.filter(d => +d.status_id === +id).map(d => d.id).concat(DB.history.filter(h => +h.status_id === +id).map(h => h.device_id))).size;
-    if (used) err(`Bu durum ${used} cihazda kullanılıyor, silinemez.`);
-    if (DB.statuses.length <= 1) err('En az bir durum kalmalı.');
-    DB.statuses = DB.statuses.filter(s => +s.id !== +id); saveDB(); return {};
-  },
-  settings_save(x) {
-    ['shop_name', 'shop_sub', 'shop_phone', 'shop_address', 'receipt_note', 'wa_template', 'user_name'].forEach(k => { if (k in x) DB.settings[k] = String(x[k]).trim(); });
-    saveDB(); return {};
-  },
-};
-async function api(action, data = {}) {
-  const fn = LOCAL[action];
-  if (!fn) throw new Error('Bilinmeyen işlem: ' + action);
-  return Object.assign({ ok: true }, fn(data || {}) || {});
+  }
+  if (m.meta) Object.assign(DB, m.meta);
+  VER = Math.max(VER, m.ver || 0);
+  refreshMeta(); saveCache();
+  if (fromLive && S.user && +m.by_id !== +S.user.id) {
+    (m.notify || []).forEach(showNotify);
+    liveRerender(m);
+  }
 }
+async function loadSnapshot(rerender) {
+  const r = await http('snapshot', {});
+  VER = r.ver; S.user = r.user; ONLINE = r.online || [];
+  setDB(r.db); saveCache();
+  if (rerender) liveRerender({ devs: [], del: [], full: true });
+}
+
+/* ---------- Canlı bağlantı (WebSocket) ---------- */
+function connectWS() {
+  clearTimeout(wsTimer);
+  if (!S.token || !base()) return;
+  try { if (WS) { WS.onclose = null; WS.close(); } } catch (e) {}
+  let ws;
+  try { ws = new WebSocket(base().replace(/^http/, 'ws') + 'ws?token=' + encodeURIComponent(S.token)); } catch (e) { return scheduleWS(); }
+  WS = ws;
+  ws.onopen = () => { wsBackoff = 1000; setConn(true); };
+  ws.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.t === 'hello') { if (m.ver !== VER) loadSnapshot(true).catch(() => {}); }
+    else if (m.t === 'chg') applyChange(m, true);
+    else if (m.t === 'presence') { ONLINE = m.online || []; updatePresence(); }
+    else if (m.t === 'reload') loadSnapshot(true).then(() => toast('Veriler yönetici tarafından yenilendi')).catch(() => {});
+    else if (m.t === 'logout') logout(true);
+  };
+  ws.onclose = () => { if (WS !== ws) return; setConn(false); scheduleWS(); };
+  ws.onerror = () => {};
+}
+function scheduleWS() { clearTimeout(wsTimer); wsTimer = setTimeout(connectWS, wsBackoff); wsBackoff = Math.min(wsBackoff * 2, 5000); }
+function setConn(on) {
+  S.conn = on;
+  const el = $('#conn'); if (el) el.outerHTML = connBadge();
+}
+function connBadge() {
+  return `<span id="conn" class="conn ${S.conn ? 'on' : ''}" onclick="${S.conn ? "location.hash='#/menu'" : 'connectWS();toast(\'Yeniden bağlanılıyor…\')'}">${S.conn ? 'Canlı' : 'Bağlantı yok'}</span>`;
+}
+function updatePresence() { const el = $('#presence'); if (el) el.innerHTML = presenceHtml(); }
+function presenceHtml() { return ONLINE.length ? ONLINE.map(n => `<span class="pill paid" style="margin:2px">● ${esc(n)}</span>`).join('') : '<span class="muted">Kimse bağlı değil</span>'; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token && (!WS || WS.readyState > 1)) { wsBackoff = 1000; connectWS(); } });
+if (NATIVE && Plug.App) Plug.App.addListener('resume', () => { if (S.token && (!WS || WS.readyState > 1)) { wsBackoff = 1000; connectWS(); } });
+
+/* ---------- Başkası değişiklik yapınca ekranı tazele ---------- */
+let rerenderT = null;
+function liveRerender(m) {
+  clearTimeout(rerenderT);
+  rerenderT = setTimeout(() => {
+    const h = (location.hash || '#/').slice(1).split('/').filter(Boolean);
+    const busy = $('.modal-bg') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.id !== 'q');
+    if (!h[0]) { // ana sayfa: sadece sayaçlar ve liste
+      const st = $('#stats'); if (st) st.innerHTML = statsHtml();
+      if ($('#list')) loadList(true, Math.max(30, listState.items.length));
+      return;
+    }
+    if (busy) return;
+    if (h[0] === 'cihaz') {
+      const id = +h[1];
+      if ((m.del || []).includes(id)) { toast('Bu kayıt başka biri tarafından silindi', true); location.replace('#/'); return; }
+      if (m.full || (m.devs || []).some(b => +b.d.id === id)) viewDetail(id, window.scrollY);
+    } else if (h[0] === 'rapor') { const v = $('#rm') && $('#rm').value; viewReport(v); }
+    else if (['teknisyen', 'aksesuar', 'durum'].includes(h[0]) && (m.meta || m.full)) route();
+  }, 150);
+}
+
+/* ---------- Bildirimler ---------- */
+let notifSeq = 1;
+async function setupNotifications() {
+  try {
+    if (NATIVE && Plug.LocalNotifications) {
+      const LN = Plug.LocalNotifications;
+      const p = await LN.checkPermissions();
+      if (p.display !== 'granted') await LN.requestPermissions();
+      await LN.createChannel({ id: 'servis', name: 'Servis bildirimleri', description: 'Yeni kayıt ve durum değişiklikleri', importance: 4, visibility: 1, vibration: true });
+      LN.addListener('localNotificationActionPerformed', a => { const id = a && a.notification && a.notification.extra && a.notification.extra.id; if (id) location.hash = '#/cihaz/' + id; });
+    } else if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  } catch (e) {}
+}
+function showNotify(n) {
+  const body = n.body + (n.by ? ' • ' + n.by : '');
+  toast(n.title + ' — ' + body);
+  try {
+    if (NATIVE && Plug.LocalNotifications) {
+      Plug.LocalNotifications.schedule({ notifications: [{ id: (Date.now() % 100000000) + (notifSeq++), title: n.title, body, channelId: 'servis', extra: { id: n.id } }] }).catch(() => {});
+    } else if (DESKTOP && DESKTOP.notify) {
+      DESKTOP.notify(n.title, body, n.id);
+    } else if ('Notification' in window && Notification.permission === 'granted') {
+      const x = new Notification(n.title, { body, tag: 'piri-' + n.id + '-' + n.kind });
+      x.onclick = () => { window.focus(); location.hash = '#/cihaz/' + n.id; x.close(); };
+    }
+  } catch (e) {}
+}
+if (DESKTOP && DESKTOP.onOpenDevice) DESKTOP.onOpenDevice(id => { location.hash = '#/cihaz/' + id; });
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -531,7 +492,7 @@ function shell(content, opts = {}) {
   const tab = opts.tab || '';
   const head = opts.title
     ? `<div class="top"><button class="back" onclick="goBack()">‹</button><div class="title">${esc(opts.title)}</div>${opts.right || ''}</div>`
-    : `<div class="top"><div class="brand"><b>${esc((S.settings.shop_name || 'Piri Bilgisayar').split(' ')[0])}<span>${esc((S.settings.shop_name || 'Piri Bilgisayar').split(' ').slice(1).join(' '))}</span></b><small>${esc(S.settings.shop_sub || 'Teknik Servis Takip')}</small></div>${opts.right || ''}</div>`;
+    : `<div class="top"><div class="brand"><b>${esc((S.settings.shop_name || 'Piri Bilgisayar').split(' ')[0])}<span>${esc((S.settings.shop_name || 'Piri Bilgisayar').split(' ').slice(1).join(' '))}</span></b><small>${esc(S.settings.shop_sub || 'Teknik Servis Takip')}</small></div>${connBadge()}${opts.right || ''}</div>`;
   app.innerHTML = head + `<div class="wrap">${content}</div>` + `
   <nav class="nav">
     <a href="#/" class="${tab === 'home' ? 'on' : ''}">${IC.home}<span>Ana Sayfa</span></a>
@@ -565,26 +526,69 @@ function confirmBox(text, okText = 'Evet, sil', okCls = 'btn-r') {
   });
 }
 
-/* =================== İlk Açılış =================== */
-function viewWelcome() {
+/* =================== Giriş =================== */
+function viewServer(msg = '') {
   app.innerHTML = `<div class="login"><div class="box">
-    <div class="logo"><b>Piri<span>Servis</span></b><div class="muted">Teknik Servis Takip — Hoş geldiniz</div></div>
-    <label class="f">Firma adı</label><input class="in" id="wShop" value="Piri Bilgisayar">
-    <label class="f">Adınız Soyadınız (teslim alan teknisyen)</label><input class="in" id="wName" placeholder="örn: Muhammed Demir" autocapitalize="words">
-    <button class="btn btn-p btn-block" style="margin-top:16px" id="wGo">Başla</button>
-    <div class="muted" style="font-size:12px;text-align:center;margin:12px 0 4px">veya</div>
-    <button class="btn btn-o btn-block" id="wImp">${IC.db} Yedekten Geri Yükle</button>
-    <div class="muted" style="font-size:11.5px;text-align:center;margin-top:10px">Tüm kayıtlar bu telefonda saklanır, internet gerekmez.</div>
+    <div class="logo"><b>Piri<span>Servis</span></b><div class="muted">Sunucu Bağlantısı</div></div>
+    ${msg ? `<div class="note-warn">${esc(msg)}</div>` : ''}
+    <label class="f">Sunucu adresi</label>
+    <input class="in" id="srv" inputmode="url" autocapitalize="off" placeholder="örn: 185.12.34.56" value="${esc(S.server || CFG.server || '')}">
+    <div class="muted" style="font-size:12px;margin-top:6px">Sadece IP yazmanız yeterli (port 8090 otomatik eklenir).</div>
+    <button class="btn btn-p btn-block" style="margin-top:14px" id="go">Bağlan</button>
+    ${S.token && DB ? '<button class="btn btn-o btn-block" style="margin-top:8px" onclick="route()">Vazgeç</button>' : ''}
   </div></div>`;
-  $('#wGo').onclick = () => {
-    DB = freshDB();
-    DB.settings.shop_name = $('#wShop').value.trim() || 'Piri Bilgisayar';
-    const n = $('#wName').value.trim();
-    if (n) { DB.settings.user_name = n; DB.technicians.push({ id: nextId('technicians'), name: n }); }
-    saveDB(); boot();
+  $('#go').onclick = async () => {
+    const u = normServer($('#srv').value);
+    if (!u) return toast('Adres girin', true);
+    $('#go').disabled = true; $('#go').textContent = 'Bağlanıyor…';
+    try {
+      const r = await fetch(u + 'api/ping').then(r => r.json());
+      if (r.app !== 'piri-servis') throw new Error('x');
+      const changed = u !== base();
+      S.server = u; LS.set('piri_server', u);
+      if (changed) { S.token = ''; LS.del('piri_token'); LS.del(CACHE_KEY); DB = null; }
+      if (S.token) return start(); else viewLogin(r.needs_setup);
+    } catch (e) {
+      toast('Bu adreste servis sunucusu bulunamadı.', true);
+      $('#go').disabled = false; $('#go').textContent = 'Bağlan';
+    }
   };
-  $('#wImp').onclick = () => importBackup(true);
 }
+function viewLogin(needsSetup, msg = '') {
+  app.innerHTML = `<div class="login"><div class="box">
+    <div class="logo"><b>Piri<span>Servis</span></b><div class="muted">${needsSetup ? 'İlk Kurulum — Yönetici Hesabı' : 'Teknik Servis Takip'}</div></div>
+    ${msg ? `<div class="note-warn">${esc(msg)}</div>` : ''}
+    ${needsSetup ? `<div class="note-warn">Sunucu yeni kuruldu. Kendi yönetici hesabınızı oluşturun. Diğer çalışanları sonra Menü › Kullanıcılar'dan eklersiniz.</div><label class="f">Adınız Soyadınız</label><input class="in" id="nm" placeholder="örn: Muhammed Demir" autocapitalize="words">` : ''}
+    <label class="f">Kullanıcı adı</label><input class="in" id="un" autocapitalize="off" autocomplete="username" value="${esc(LS.get('piri_last_user', ''))}">
+    <label class="f">Şifre</label><input class="in" id="pw" type="password" autocomplete="${needsSetup ? 'new-password' : 'current-password'}">
+    <button class="btn btn-p btn-block" style="margin-top:16px" id="go">${needsSetup ? 'Hesabı Oluştur' : 'Giriş Yap'}</button>
+    <button class="btn btn-o btn-block" style="margin-top:8px;font-size:13px" onclick="viewServer()">${IC.server} ${esc(base().replace(/^https?:\/\//, '').replace(/\/$/, '') || 'Sunucu seç')}</button>
+  </div></div>`;
+  const go = async () => {
+    const d = { username: $('#un').value.trim(), password: $('#pw').value };
+    if (needsSetup) d.name = $('#nm').value.trim();
+    if (!d.username || !d.password) return toast('Kullanıcı adı ve şifre girin', true);
+    $('#go').disabled = true;
+    try {
+      const r = await http(needsSetup ? 'setup' : 'login', d, { noLogout: true });
+      S.token = r.token; LS.set('piri_token', r.token); LS.set('piri_last_user', d.username);
+      S.user = r.user;
+      await start();
+    } catch (e) { fail(e); $('#go').disabled = false; }
+  };
+  $('#go').onclick = go;
+  $('#pw').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  ($('#un').value ? $('#pw') : $('#un')).focus();
+}
+async function logout(silent) {
+  if (!silent) { try { await http('logout', {}); } catch (e) {} }
+  S.token = ''; LS.del('piri_token'); LS.del(CACHE_KEY); S.user = null; DB = null; CORE = null;
+  try { if (WS) { WS.onclose = null; WS.close(); } } catch (e) {}
+  WS = null; setConn(false);
+  history.replaceState(null, '', '#/');
+  viewLogin(false, silent ? 'Oturumunuz kapandı, tekrar giriş yapın.' : '');
+}
+
 /* =================== Ana Sayfa =================== */
 const STATS = [
   ['active', 'Aktif İşler', '#64748b', 'list'],
@@ -632,13 +636,13 @@ function setFilter(k) {
   loadList(true);
 }
 async function refreshHome() {
-  try { const r = await api('bootstrap'); Object.assign(S, { settings: r.settings, technicians: r.technicians, accessories: r.accessories, statuses: r.statuses, stats: r.stats }); toast('Veriler yenilendi'); viewHome(); } catch (e) { fail(e); }
+  try { await loadSnapshot(false); toast('Veriler yenilendi'); viewHome(); } catch (e) { fail(e); }
 }
-async function loadList(reset) {
+async function loadList(reset, limit = 30) {
   if (reset) listState = { items: [], total: 0, offset: 0 };
   const lh = $('#lh');
   try {
-    const r = await api('devices', { f: S.filter, q: S.q, offset: listState.offset, limit: 30 });
+    const r = await api('devices', { f: S.filter, q: S.q, offset: listState.offset, limit });
     listState.items = listState.items.concat(r.items);
     listState.total = r.total;
     listState.offset = listState.items.length;
@@ -943,26 +947,39 @@ async function viewReport(month) {
 
 /* =================== Menü & Tanımlamalar =================== */
 function viewMenu() {
+  const adm = !!(S.user && +S.user.is_admin);
   const row = (href, ic, t) => `<a class="item" href="${href}">${IC[ic]}<span>${t}</span><span class="chev">${IC.chev}</span></a>`;
-  const lb = DB.lastBackup ? Math.floor((Date.now() - new Date(DB.lastBackup.replace(' ', 'T')).getTime()) / 86400000) : null;
-  const lbText = lb === null ? 'Henüz yedek alınmadı' : lb === 0 ? 'Son yedek: bugün' : `Son yedek: ${lb} gün önce`;
+  const act = (fn, ic, t, sub = '', style = '') => `<a class="item" onclick="${fn}" style="${style}">${IC[ic]}<span>${t}${sub ? `<div class="muted" style="font-size:12px;font-weight:500">${sub}</div>` : ''}</span><span class="chev">${IC.chev}</span></a>`;
   shell(`
+  <div class="card"><div class="card-b" style="display:flex;align-items:center;gap:12px">
+    <div style="width:46px;height:46px;border-radius:15px;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;flex:none">${esc((S.user?.name || '?').slice(0, 1).toUpperCase())}</div>
+    <div style="flex:1;min-width:0"><b>${esc(S.user?.name || '')}</b><div class="muted" style="font-size:13px">@${esc(S.user?.username || '')} · ${adm ? 'Yönetici' : 'Kullanıcı'}</div></div>
+    ${connBadge()}
+  </div>
+  <div class="card-b" style="border-top:1px solid var(--line);padding-top:10px"><div class="muted" style="font-size:12px;font-weight:700;margin-bottom:4px">ŞU AN BAĞLI OLANLAR</div><div id="presence">${presenceHtml()}</div></div></div>
   <div class="card menu-list">
     ${row('#/teknisyen', 'users', 'Teknisyenler')}
     ${row('#/durum', 'tag', 'Servis Durumları')}
     ${row('#/aksesuar', 'plug', 'Aksesuarlar')}
     ${row('#/gorunum', 'palette', 'Görünüm & Tema')}
-    ${row('#/ayar', 'print', 'Firma & Fiş Ayarları')}
+    ${adm ? row('#/ayar', 'print', 'Firma & Fiş Ayarları') : ''}
+    ${adm ? row('#/kullanici', 'key', 'Kullanıcılar (Giriş Hesapları)') : ''}
   </div>
-  <div class="card">
-    <div class="card-h">${IC.db.replace('<svg', '<svg style="width:20px;height:20px;color:var(--primary)"')} Yedekleme</div>
+  ${adm ? `<div class="card">
+    <div class="card-h">${IC.db} Yedekleme</div>
     <div class="card-b">
-      <div class="${lb === null || lb > 7 ? 'note-warn' : 'muted'}" style="font-size:13px">${lbText}. Kayıtlar sadece bu telefonda durur. Telefon kaybolur veya uygulama silinirse veriler gider. Haftada bir yedek alıp WhatsApp'ta kendinize veya Google Drive'a gönderin.</div>
+      <div class="muted" style="font-size:13px">Sunucu her gün kendiliğinden yedek alır (son 14 gün saklanır). İsterseniz ayrıca yedek dosyasını telefona veya Drive'a da alabilirsiniz.</div>
       <button class="btn btn-p btn-block" style="margin-top:10px" onclick="exportBackup()">${IC.db} Yedek Al ve Gönder</button>
-      <button class="btn btn-o btn-block" style="margin-top:8px" onclick="importBackup(false)">${IC.undo} Yedekten Geri Yükle</button>
+      <button class="btn btn-o btn-block" style="margin-top:8px" onclick="importBackup()">${IC.undo} Yedekten Geri Yükle</button>
+      ${localOldCount() ? `<button class="btn btn-o btn-block" style="margin-top:8px" onclick="migrateLocal()">📲 Bu telefondaki eski ${localOldCount()} kaydı sunucuya aktar</button>` : ''}
     </div>
+  </div>` : ''}
+  <div class="card menu-list">
+    ${act('pwModal()', 'key', 'Şifremi Değiştir')}
+    ${act('viewServer()', 'server', 'Sunucu Adresi', esc(base().replace(/^https?:\/\//, '').replace(/\/$/, '')))}
+    ${act('logout()', 'out', 'Çıkış Yap', '', 'color:var(--red)')}
   </div>
-  <div class="muted" style="text-align:center;font-size:12px">${esc(S.settings.shop_name || 'Piri Bilgisayar')} © ${new Date().getFullYear()} — Teknik Servis Takip v1.2<br>${DB.devices.length} cihaz kaydı</div>
+  <div class="muted" style="text-align:center;font-size:12px">${esc(S.settings.shop_name || 'Piri Bilgisayar')} © ${new Date().getFullYear()} — Teknik Servis Takip v2.0<br>${DB ? DB.devices.length : 0} cihaz kaydı</div>
   `, { tab: 'menu' });
 }
 function viewSimpleList(table, title, placeholder) {
@@ -1010,7 +1027,6 @@ function statusModal(id) {
 function viewSettings() {
   const s = S.settings;
   shell(`<div class="card"><div class="card-b">
-    <label class="f">Adınız Soyadınız (yeni kayıtlarda varsayılan teknisyen)</label><input class="in" id="user_name" value="${esc(s.user_name || '')}">
     <label class="f">Firma Adı</label><input class="in" id="shop_name" value="${esc(s.shop_name)}">
     <label class="f">Alt Başlık</label><input class="in" id="shop_sub" value="${esc(s.shop_sub)}">
     <label class="f">Telefon</label><input class="in" id="shop_phone" value="${esc(s.shop_phone)}">
@@ -1020,46 +1036,105 @@ function viewSettings() {
     <div class="muted" style="font-size:12px;margin-top:4px">Kullanılabilir: {musteri} {cihaz} {durum} {ucret} {firma} {no} {sn}</div>
     <button class="btn btn-p btn-block" style="margin-top:14px" id="sv">💾 Kaydet</button></div></div>`, { title: 'Firma & Fiş Ayarları' });
   $('#sv').onclick = async () => {
-    const d = {}; ['user_name', 'shop_name', 'shop_sub', 'shop_phone', 'shop_address', 'receipt_note', 'wa_template'].forEach(k => d[k] = $('#' + k).value);
+    const d = {}; ['shop_name', 'shop_sub', 'shop_phone', 'shop_address', 'receipt_note', 'wa_template'].forEach(k => d[k] = $('#' + k).value);
     try { await api('settings_save', d); await reloadMeta(); toast('Ayarlar kaydedildi'); } catch (e) { fail(e); }
   };
 }
-/* =================== Yedekleme =================== */
+/* =================== Yedekleme & Eski Veriyi Aktarma =================== */
+async function shareFile(name, data, title) {
+  if (NATIVE && Plug.Filesystem && Plug.Share) {
+    const w = await Plug.Filesystem.writeFile({ path: name, data, directory: 'CACHE', encoding: 'utf8' });
+    await Plug.Share.share({ title, text: title, files: [w.uri], dialogTitle: 'Nereye göndereyim?' });
+  } else {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+}
 async function exportBackup() {
-  DB.lastBackup = ts(); saveDB();
-  const data = JSON.stringify(Object.assign({ app: 'piri-servis', exported: ts() }, DB));
-  const name = 'piri-servis-yedek-' + ts().slice(0, 10) + '.json';
   try {
-    if (NATIVE && Plug.Filesystem && Plug.Share) {
-      const w = await Plug.Filesystem.writeFile({ path: name, data, directory: 'CACHE', encoding: 'utf8' });
-      await Plug.Share.share({ title: 'Piri Servis Yedeği', text: 'Piri Servis yedek dosyası (' + DB.devices.length + ' kayıt)', files: [w.uri], dialogTitle: 'Yedeği nereye göndereyim?' });
-    } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-      a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    }
-    toast('Yedek hazırlandı');
-    if (location.hash === '#/menu') viewMenu();
-  } catch (e) { if (!/cancel/i.test(String(e))) toast('Yedek gönderilemedi: ' + (e.message || e), true); }
+    toast('Yedek hazırlanıyor…');
+    const res = await fetch(base() + 'api/backup?token=' + encodeURIComponent(S.token));
+    if (!res.ok) throw new Error('Yedek alınamadı (' + res.status + ')');
+    const data = await res.text();
+    await shareFile('piri-servis-yedek-' + ts().slice(0, 10) + '.json', data, 'Piri Servis Yedeği (' + DB.devices.length + ' kayıt)');
+  } catch (e) { if (!/cancel/i.test(String(e))) fail(e); }
 }
-function importBackup(fromWelcome) {
-  const inp = document.createElement('input');
-  inp.type = 'file';
-  inp.onchange = async () => {
-    const f = inp.files && inp.files[0]; if (!f) return;
-    let d;
-    try { d = JSON.parse(await f.text()); } catch (e) { return toast('Bu dosya okunamadı. Doğru yedek dosyasını seçin.', true); }
-    if (!d || d.app !== 'piri-servis' || !Array.isArray(d.devices)) return toast('Bu bir Piri Servis yedek dosyası değil.', true);
-    if (!fromWelcome && !(await confirmBox(`Telefondaki mevcut ${DB.devices.length} kaydın yerine yedekteki ${d.devices.length} kayıt yüklenecek. Mevcut kayıtlar silinir.`, 'Geri Yükle', 'btn-p'))) return;
-    delete d.app; delete d.exported;
-    const base = freshDB();
-    DB = Object.assign(base, d, { settings: Object.assign(base.settings, d.settings || {}) });
-    saveDB();
-    toast(d.devices.length + ' kayıt geri yüklendi');
-    location.hash = '#/'; boot();
-  };
-  inp.click();
+function pickJson() {
+  return new Promise(res => {
+    const inp = document.createElement('input'); inp.type = 'file';
+    inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return res(null); try { res(JSON.parse(await f.text())); } catch (e) { toast('Bu dosya okunamadı.', true); res(null); } };
+    inp.click();
+  });
 }
+async function doImport(d, what) {
+  if (!d || d.app !== 'piri-servis' || !Array.isArray(d.devices)) return toast('Bu bir Piri Servis yedek dosyası değil.', true);
+  if (!(await confirmBox(`Sunucudaki mevcut ${DB.devices.length} kaydın yerine ${what} ${d.devices.length} kayıt yüklenecek. Herkesin uygulamasında veriler değişecek. (Sunucu öncesinde otomatik yedek alır.)`, 'Aktar', 'btn-p'))) return;
+  try {
+    toast('Aktarılıyor…');
+    const r = await http('import', { data: d }, { timeout: 120000 });
+    await loadSnapshot(false);
+    LS.set('piri_migrated', '1');
+    toast(r.count + ' kayıt sunucuya aktarıldı');
+    location.hash = '#/'; route();
+  } catch (e) { fail(e); }
+}
+async function importBackup() { const d = await pickJson(); if (d) doImport(d, 'yedekteki'); }
+
+/* v1.x sürümünde telefonda tutulan kayıtlar */
+let OLD_LOCAL = null;
+async function readOldLocal() {
+  let raw = null;
+  if (NATIVE && Plug.Preferences) { try { raw = (await Plug.Preferences.get({ key: 'piri_db_v1' })).value; } catch (e) {} }
+  if (!raw) raw = LS.get('piri_db_v1');
+  try { const d = raw ? JSON.parse(raw) : null; OLD_LOCAL = d && Array.isArray(d.devices) && d.devices.length ? d : null; } catch (e) { OLD_LOCAL = null; }
+}
+function localOldCount() { return OLD_LOCAL && LS.get('piri_migrated') !== '1' ? OLD_LOCAL.devices.length : 0; }
+async function migrateLocal() {
+  if (!OLD_LOCAL) return;
+  const d = Object.assign({ app: 'piri-servis' }, OLD_LOCAL);
+  if (d.settings) delete d.settings.user_name;
+  doImport(d, 'bu telefondaki');
+}
+function offerMigration() {
+  if (!(S.user && +S.user.is_admin) || !localOldCount() || DB.devices.length || LS.get('piri_mig_asked') === '1') return;
+  LS.set('piri_mig_asked', '1');
+  setTimeout(() => modal(`<h3>Eski kayıtlar bulundu</h3><p>Bu telefonda önceki sürümden kalma <b>${localOldCount()} kayıt</b> var. Sunucuya aktarılırsa herkes görebilir.</p>
+    <div class="row-btns" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Sonra</button><button class="btn btn-p" onclick="closeModal();migrateLocal()">Sunucuya Aktar</button></div>`), 600);
+}
+
+/* =================== Kullanıcılar =================== */
+async function viewUsers() {
+  shell('', { title: 'Kullanıcılar' }); loading();
+  let items; try { items = (await http('users', {})).items; } catch (e) { return fail(e); }
+  window._users = items;
+  shell(`<div class="card"><div class="card-b"><button class="btn btn-p btn-block" onclick="userModal()">${IC.plus} Yeni Kullanıcı</button>
+    <div class="muted" style="font-size:12.5px;margin-top:8px">Dükkanda çalışan herkese ayrı kullanıcı açın. Herkes kendi adıyla girer, işlem geçmişinde kimin ne yaptığı görünür.</div></div></div>
+    <div class="card"><div class="list">${items.map((u, i) => `<div class="item" onclick="userModal(${i})"><div class="l2"><span class="name">${esc(u.name)}</span>${+u.is_admin ? '<span class="badge" style="--bc:var(--primary)">Yönetici</span>' : ''}</div><div class="l3">@${esc(u.username)} ${ONLINE.includes(u.name) ? ' · <span style="color:var(--green)">● bağlı</span>' : ''}</div></div>`).join('')}</div></div>`, { title: 'Kullanıcılar' });
+}
+function userModal(i) {
+  const u = i == null ? { id: 0, username: '', name: '', is_admin: 0 } : window._users[i];
+  modal(`<h3>${u.id ? 'Kullanıcıyı Düzenle' : 'Yeni Kullanıcı'}</h3>
+    <label class="f">Ad Soyad</label><input class="in" id="un1" value="${esc(u.name)}" autocapitalize="words">
+    <label class="f">Kullanıcı adı</label><input class="in" id="un2" autocapitalize="off" value="${esc(u.username)}" placeholder="örn: ali">
+    <label class="f">${u.id ? 'Yeni şifre (değişmeyecekse boş bırakın)' : 'Şifre (en az 6 karakter)'}</label><input class="in" id="un3" type="password" autocomplete="new-password">
+    <label class="switch"><input type="checkbox" id="un4" ${+u.is_admin ? 'checked' : ''}> Yönetici (kullanıcı ekleyebilir, ayarları değiştirebilir)</label>
+    <div class="row-btns" style="margin-top:14px">${u.id && u.id !== S.user.id ? '<button class="btn btn-r" id="ud">Sil</button>' : ''}<span style="flex:1"></span><button class="btn" onclick="closeModal()">Vazgeç</button><button class="btn btn-p" id="ok">Kaydet</button></div>`, m => {
+    $('#ok', m).onclick = async () => {
+      try { await http('user_save', { id: u.id, name: $('#un1', m).value, username: $('#un2', m).value, password: $('#un3', m).value, is_admin: $('#un4', m).checked ? 1 : 0 }); closeModal(); toast('Kaydedildi'); viewUsers(); } catch (e) { fail(e); }
+    };
+    if ($('#ud', m)) $('#ud', m).onclick = async () => { if (!(await confirmBox(u.name + ' kullanıcısı silinecek. Bir daha giriş yapamaz.'))) return; try { await http('user_delete', { id: u.id }); viewUsers(); } catch (e) { fail(e); } };
+  });
+}
+function pwModal() {
+  modal(`<h3>Şifremi Değiştir</h3>
+    <label class="f">Mevcut şifre</label><input class="in" id="o" type="password" autocomplete="current-password">
+    <label class="f">Yeni şifre (en az 6 karakter)</label><input class="in" id="n" type="password" autocomplete="new-password">
+    <div class="row-btns" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeModal()">Vazgeç</button><button class="btn btn-p" id="ok">Değiştir</button></div>`, m => {
+    $('#ok', m).onclick = async () => { try { await http('password', { old: $('#o', m).value, new: $('#n', m).value }); closeModal(); toast('Şifre değiştirildi'); } catch (e) { fail(e); } };
+  });
+}
+
 /* =================== Barkod / QR Tarama =================== */
 let scanModuleReady = false;
 async function ensureScanModule(BS) {
@@ -1223,19 +1298,11 @@ function route() {
     case 'durum': return viewStatuses();
     case 'ayar': return viewSettings();
     case 'gorunum': return viewAppearance();
+    case 'kullanici': return viewUsers();
     default: return viewHome();
   }
 }
 window.addEventListener('hashchange', () => { if (DB && S.user) route(); });
-
-async function reloadMeta() {
-  const r = await api('bootstrap');
-  Object.assign(S, { settings: r.settings, technicians: r.technicians, accessories: r.accessories, statuses: r.statuses, stats: r.stats, user: r.user });
-}
-async function boot() {
-  await reloadMeta();
-  route();
-}
 
 /* Android geri tuşu */
 if (NATIVE && Plug.App) {
@@ -1246,12 +1313,39 @@ if (NATIVE && Plug.App) {
   });
 }
 
-(async function start() {
+async function start() {
+  if (!base()) return viewServer();
+  if (!S.token) {
+    try {
+      const r = await fetch(base() + 'api/ping').then(r => r.json());
+      return viewLogin(r.needs_setup);
+    } catch (e) { return viewLogin(false, 'Sunucuya şu an ulaşılamıyor. İnternet bağlantınızı kontrol edin.'); }
+  }
+  // Önce telefondaki son kopyayı göster (anında açılır), sonra sunucudan tazele
+  let shown = false;
+  if (!DB) {
+    try { const c = JSON.parse(LS.get(CACHE_KEY, 'null')); if (c && c.db && c.server === base()) { VER = c.ver; S.user = c.user; setDB(c.db); route(); shown = true; } } catch (e) {}
+  }
+  if (!shown) app.innerHTML = '<div class="loader" style="padding-top:40vh"><div class="spin"></div>Bağlanıyor…</div>';
+  try {
+    await loadSnapshot(shown);
+    if (!shown) route();
+  } catch (e) {
+    if (!S.token) return; // oturum kapandı, giriş ekranı açıldı
+    if (!shown) return viewLogin(false, e.message);
+    toast('Çevrimdışı: son kaydedilen veriler gösteriliyor', true);
+  }
+  connectWS();
+  setupNotifications();
+  await readOldLocal();
+  offerMigration();
+}
+
+(function init() {
   applyTheme();
-  await loadDB();
-  if (!DB) return viewWelcome();
-  boot();
+  start();
 })();
+async function reloadMeta() { refreshMeta(); }
 </script>
 </body>
 </html>

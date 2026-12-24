@@ -1,5 +1,17 @@
 {
   "appId": "com.piribilgisayar.servis",
   "appName": "Piri Servis",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#2563eb"
+    }
+  }
 }

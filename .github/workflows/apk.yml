@@ -1,4 +1,4 @@
-name: APK Derle
+name: Derle (Android + Windows + Sunucu)
 
 on:
   push:
@@ -9,49 +9,77 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
+        with: { node-version: 22 }
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
+        with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-
       - name: Bağımlılıkları kur
         working-directory: app
         run: npm ci
-
       - name: Web dosyalarını Android projesine kopyala
         working-directory: app
         run: npx cap sync android
-
       - name: APK derle
         working-directory: app/android
         run: |
           chmod +x gradlew
           for i in 1 2 3; do ./gradlew assembleDebug --no-daemon && break; echo "Tekrar deneniyor ($i)..."; sleep 30; done
           test -f app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../PiriServis.apk
+          mkdir -p ../../out && cp app/build/outputs/apk/debug/app-debug.apk ../../out/PiriServis.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/PiriServis.apk }
 
-      - name: APK'yı sakla
-        uses: actions/upload-artifact@v4
-        with:
-          name: PiriServis-apk
-          path: PiriServis.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Programı derle
+        working-directory: windows
+        shell: bash
+        run: |
+          rm -rf app && cp -r ../app/www app
+          npm install --no-audit --no-fund
+          npm run dist
+          mkdir -p ../out && cp dist/PiriServis-Kurulum.exe ../out/
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out/PiriServis-Kurulum.exe }
 
-      - name: Sürüm yayınla (telefondan indirmek için)
-        uses: softprops/action-gh-release@v2
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Sunucu paketini hazırla
+        run: |
+          cd server && npm ci --omit=dev && cd ..
+          mkdir -p pkg/PiriServis-Sunucu
+          cp -r server/server.js server/package.json server/node_modules server/kurulum server/KURULUM-Windows.bat server/OKU-BENI.txt pkg/PiriServis-Sunucu/
+          cp -r app/www pkg/PiriServis-Sunucu/public
+          mkdir -p out && (cd pkg && zip -qr ../out/PiriServis-Sunucu.zip PiriServis-Sunucu)
+      - uses: actions/upload-artifact@v4
+        with: { name: server, path: out/PiriServis-Sunucu.zip }
+
+  release:
+    needs: [android, windows, server]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Piri Servis v1.0.${{ github.run_number }}
-          body: "Telefona kurmak için aşağıdaki **PiriServis.apk** dosyasını indirin."
-          files: PiriServis.apk
+          tag_name: v2.0.${{ github.run_number }}
+          name: Piri Servis v2.0.${{ github.run_number }}
+          body: |
+            - **PiriServis.apk** → telefonlara kurulur
+            - **PiriServis-Kurulum.exe** → dükkandaki bilgisayarlara kurulur
+            - **PiriServis-Sunucu.zip** → VDS'e bir kez kurulur (içindeki KURULUM-Windows.bat)
+          files: out/*
           make_latest: true

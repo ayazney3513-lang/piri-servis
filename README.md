@@ -1,16 +1,16 @@
-# Piri Bilgisayar – Teknik Servis Takip (Android)
+# Piri Bilgisayar – Teknik Servis Takip
 
-Telefonda tek başına çalışan teknik servis takip uygulaması. Sunucu veya internet gerekmez, tüm kayıtlar telefonda saklanır.
+Dükkandaki herkesin aynı kayıtları **anlık** gördüğü teknik servis programı.
 
-## Kurulum
-1. Bu deponun **Releases** sayfasından en son `PiriServis.apk` dosyasını telefona indirin.
-2. "Bilinmeyen kaynaklardan yüklemeye izin ver" seçeneğini açıp kurun.
+| Parça | Nerede çalışır |
+|---|---|
+| `server/` | VDS'te. Kayıtları saklar, değişiklikleri herkese anında iletir, her gün yedek alır. |
+| `app/` | Android uygulaması (APK). |
+| `windows/` | Windows programı (kurulum .exe). |
 
-Yeni sürümler eski sürümün üzerine kurulur, kayıtlar silinmez.
+Her yüklemede GitHub üç dosyayı da derleyip **Releases** sayfasına koyar.
 
-## Yedekleme
-Menü › **Yedek Al ve Gönder** ile bir `.json` dosyası oluşur. Bu dosyayı WhatsApp'ta kendinize veya Google Drive'a gönderin.
-Yeni bir telefona geçerken uygulamayı kurun, ilk açılışta **Yedekten Geri Yükle** seçeneğine dokunun.
-
-## Geliştirme
-Uygulama kodu `app/www/index.html` dosyasındadır. `main` dalına her yüklemede GitHub Actions APK'yı derleyip yeni bir sürüm yayınlar.
+## VDS kurulumu
+1. Releases sayfasından `PiriServis-Sunucu.zip` dosyasını VDS'e indirin ve çıkarın.
+2. Windows: `KURULUM-Windows.bat` dosyasına çift tıklayın. Linux: `sudo bash kurulum/kurulum.sh`.
+3. Ekranda yazan IP adresini uygulamaya girin.

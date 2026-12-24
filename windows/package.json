@@ -1,0 +1,23 @@
+{
+  "name": "piri-servis-windows",
+  "productName": "Piri Servis",
+  "version": "2.0.0",
+  "description": "Piri Bilgisayar Teknik Servis Takip",
+  "author": "Piri Bilgisayar",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.piribilgisayar.servis",
+    "productName": "Piri Servis",
+    "files": ["main.js", "preload.js", "app/**/*", "icon.png"],
+    "win": { "icon": "icon.png", "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "Piri Servis", "artifactName": "PiriServis-Kurulum.exe" }
+  }
+}

@@ -1,0 +1,15 @@
+PIRI SERVIS SUNUCU KURULUMU
+===========================
+
+WINDOWS VDS:
+  1) Bu klasörü VDS'te masaüstüne çıkarın.
+  2) KURULUM-Windows.bat dosyasına çift tıklayın, "Evet" deyin.
+  3) Ekranda yazan IP adresini not alın. Bitti.
+     Sunucu Windows her açıldığında kendiliğinden başlar.
+
+LINUX VDS (Ubuntu/Debian):
+  sudo bash kurulum/kurulum.sh
+
+Veriler: C:\PiriServis\data  (Linux: /opt/piri-servis/data)
+Sunucu her gün otomatik yedek alır: data\yedekler (son 14 gün)
+Port: 8090 (VDS sağlayıcınızın panelinde ayrıca bir güvenlik duvarı varsa 8090/TCP açın)

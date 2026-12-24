@@ -37,6 +37,8 @@ a{color:var(--primary);text-decoration:none}
 .top .back{background:rgba(255,255,255,.1);border:0;color:#fff;width:36px;height:36px;border-radius:12px;font-size:22px;line-height:1;display:grid;place-items:center;flex:none}
 .conn{font-size:11px;font-weight:700;padding:5px 9px;border-radius:20px;background:rgba(239,68,68,.18);color:#fca5a5;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .conn:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.conn.test{background:rgba(234,179,8,.2);color:#fde047}
+.card .conn.test{background:color-mix(in srgb,#eab308 18%,transparent);color:var(--amber-fg)}
 .conn.on{background:rgba(34,197,94,.16);color:#86efac}
 .card .conn{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red-fg)}
 .card .conn.on{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green-fg)}
@@ -284,6 +286,7 @@ function saveCache() { clearTimeout(cacheT); cacheT = setTimeout(() => LS.set(CA
 async function api(action, data = {}) {
   if (!CORE) throw new Error('Veriler henüz yüklenmedi.');
   if (CORE.READS.includes(action)) return Object.assign({ ok: true }, CORE.A[action](data || {}));
+  if (S.local) { const { result } = CORE.run(action, data || {}, S.user); saveLocal(); refreshMeta(); return Object.assign({ ok: true }, result); }
   const r = await http('do', { action, data });
   if (r.chg) applyChange(r.chg, false);
   return r;
@@ -344,6 +347,7 @@ function setConn(on) {
   const el = $('#conn'); if (el) el.outerHTML = connBadge();
 }
 function connBadge() {
+  if (S.local) return `<span id="conn" class="conn test" onclick="location.hash='#/menu'">Test modu</span>`;
   return `<span id="conn" class="conn ${S.conn ? 'on' : ''}" onclick="${S.conn ? "location.hash='#/menu'" : 'connectWS();toast(\'Yeniden bağlanılıyor…\')'}">${S.conn ? 'Canlı' : 'Bağlantı yok'}</span>`;
 }
 function updatePresence() { const el = $('#presence'); if (el) el.innerHTML = presenceHtml(); }
@@ -535,6 +539,7 @@ function viewServer(msg = '') {
     <input class="in" id="srv" inputmode="url" autocapitalize="off" placeholder="örn: 185.12.34.56" value="${esc(S.server || CFG.server || '')}">
     <div class="muted" style="font-size:12px;margin-top:6px">Sadece IP yazmanız yeterli (port 8090 otomatik eklenir).</div>
     <button class="btn btn-p btn-block" style="margin-top:14px" id="go">Bağlan</button>
+    <button class="btn btn-o btn-block" style="margin-top:8px" onclick="startLocal(true)">Sunucusuz devam et (test modu)</button>
     ${S.token && DB ? '<button class="btn btn-o btn-block" style="margin-top:8px" onclick="route()">Vazgeç</button>' : ''}
   </div></div>`;
   $('#go').onclick = async () => {
@@ -545,7 +550,7 @@ function viewServer(msg = '') {
       const r = await fetch(u + 'api/ping').then(r => r.json());
       if (r.app !== 'piri-servis') throw new Error('x');
       const changed = u !== base();
-      S.server = u; LS.set('piri_server', u);
+      S.server = u; LS.set('piri_server', u); S.local = false; LS.del('piri_mode');
       if (changed) { S.token = ''; LS.del('piri_token'); LS.del(CACHE_KEY); DB = null; }
       if (S.token) return start(); else viewLogin(r.needs_setup);
     } catch (e) {
@@ -947,6 +952,7 @@ async function viewReport(month) {
 
 /* =================== Menü & Tanımlamalar =================== */
 function viewMenu() {
+  if (S.local) return viewMenuLocal();
   const adm = !!(S.user && +S.user.is_admin);
   const row = (href, ic, t) => `<a class="item" href="${href}">${IC[ic]}<span>${t}</span><span class="chev">${IC.chev}</span></a>`;
   const act = (fn, ic, t, sub = '', style = '') => `<a class="item" onclick="${fn}" style="${style}">${IC[ic]}<span>${t}${sub ? `<div class="muted" style="font-size:12px;font-weight:500">${sub}</div>` : ''}</span><span class="chev">${IC.chev}</span></a>`;
@@ -1313,8 +1319,57 @@ if (NATIVE && Plug.App) {
   });
 }
 
+/* =================== Test modu (sunucusuz) =================== */
+S.local = LS.get('piri_mode') === 'local';
+const LOCAL_KEY = 'piri_local_db';
+function saveLocal() { LS.set(LOCAL_KEY, JSON.stringify(DB)); }
+function sampleDB() {
+  const db = PiriCore.freshDB();
+  const c = PiriCore.create(db), u = { id: -1, name: 'Test Kullanıcı' };
+  db.technicians.push({ id: 1, name: 'Test Kullanıcı' }); db.seq.technicians = 1;
+  const add = (x, st, txt) => { const r = c.run('device_save', x, u).result; if (st) c.run('history_save', { device_id: r.id, status_id: st, tech: u.name, text: txt }, u); return r.id; };
+  add({ customer: 'Sahil OTO', phone: '05321112233', model: 'ASUS X551C', sn: 'DCN0CX93015852C', complaint: 'Açılmıyor', technician: u.name });
+  add({ customer: 'Hasan Güneş', phone: '05051234567', model: 'İnform 600A UPS', sn: '410012242E13100500859', complaint: 'Akü değişimi', price: 950, technician: u.name }, 6, 'Akü değiştirildi, test edildi');
+  add({ customer: 'ALUTURK', model: 'KYOCERA M2135dn', sn: 'VC63Y64805', complaint: 'Kağıt sıkıştırıyor', technician: u.name }, 3, 'Pickup roller sipariş edildi');
+  const id = add({ customer: 'Çelik elektronik', phone: '0532 111 22 33', model: 'POSTÜRK tch2380', sn: '2024032380075', complaint: 'Su almış', first_look: 'Akvaryum sanmışlar herhalde', accessories: ['Adaptör'], price: 4500, technician: u.name }, 6, 'SSD takıldı, temizlik yapıldı ve test edildi');
+  c.run('part_save', { device_id: id, type: 'SSD', brand: 'Samsung', model: '970 EVO', sn: 'S4EV123' }, u);
+  return db;
+}
+async function startLocal(goHome) {
+  S.local = true; LS.set('piri_mode', 'local');
+  try { if (WS) { WS.onclose = null; WS.close(); } } catch (e) {}
+  let db = null;
+  try { db = JSON.parse(LS.get(LOCAL_KEY, 'null')); } catch (e) {}
+  if (!db) { await readOldLocal(); db = OLD_LOCAL ? Object.assign(PiriCore.freshDB(), OLD_LOCAL) : sampleDB(); }
+  S.user = { id: -1, name: (db.technicians[0] && db.technicians[0].name) || 'Test Kullanıcı', username: 'test', is_admin: 1 };
+  setDB(db); saveLocal();
+  if (goHome) history.replaceState(null, '', '#/');
+  route();
+}
+function viewMenuLocal() {
+  const row = (href, ic, t) => `<a class="item" href="${href}">${IC[ic]}<span>${t}</span><span class="chev">${IC.chev}</span></a>`;
+  shell(`
+  <div class="card"><div class="card-h">${IC.server} Test Modu</div><div class="card-b">
+    <div class="note-warn">Şu an sunucuya bağlı değilsiniz. Yaptığınız kayıtlar <b>sadece bu cihazda</b> durur, başkaları göremez. Sunucu kurulunca "Sunucuya Bağlan" deyin.</div>
+    <button class="btn btn-p btn-block" onclick="viewServer()">${IC.server} Sunucuya Bağlan</button>
+    <button class="btn btn-o btn-block" style="margin-top:8px" onclick="resetLocal()">${IC.undo} Test verilerini sıfırla</button>
+  </div></div>
+  <div class="card menu-list">
+    ${row('#/teknisyen', 'users', 'Teknisyenler')}
+    ${row('#/durum', 'tag', 'Servis Durumları')}
+    ${row('#/aksesuar', 'plug', 'Aksesuarlar')}
+    ${row('#/gorunum', 'palette', 'Görünüm & Tema')}
+    ${row('#/ayar', 'print', 'Firma & Fiş Ayarları')}
+  </div>
+  <div class="muted" style="text-align:center;font-size:12px">${esc(S.settings.shop_name || 'Piri Bilgisayar')} — Teknik Servis Takip v2.0 (test modu)<br>${DB.devices.length} cihaz kaydı</div>`, { tab: 'menu' });
+}
+async function resetLocal() {
+  if (!(await confirmBox('Test modundaki tüm kayıtlar silinip örnek kayıtlar yeniden yüklenecek.', 'Sıfırla'))) return;
+  LS.del(LOCAL_KEY); setDB(sampleDB()); saveLocal(); toast('Test verileri sıfırlandı'); location.hash = '#/';
+}
+
 async function start() {
-  if (!base()) return viewServer();
+  if (S.local || !base()) return startLocal();
   if (!S.token) {
     try {
       const r = await fetch(base() + 'api/ping').then(r => r.json());

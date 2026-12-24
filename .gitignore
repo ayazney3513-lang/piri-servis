@@ -9,3 +9,6 @@ windows/dist/
 windows/app/
 server/node_modules/
 server/data/
+ref/
+windows/bundle/
+windows/resources/

@@ -12,4 +12,4 @@ LINUX VDS (Ubuntu/Debian):
 
 Veriler: C:\PiriServis\data  (Linux: /opt/piri-servis/data)
 Sunucu her gün otomatik yedek alır: data\yedekler (son 14 gün)
-Port: 8090 (VDS sağlayıcınızın panelinde ayrıca bir güvenlik duvarı varsa 8090/TCP açın)
+Port: 8091 (VDS sağlayıcınızın panelinde ayrıca bir güvenlik duvarı varsa 8091/TCP açın)

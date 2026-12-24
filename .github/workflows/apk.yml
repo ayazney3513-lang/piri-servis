@@ -40,13 +40,31 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Node 24 (win-x64) indir
+        shell: bash
+        run: |
+          V=$(curl -fsSL https://nodejs.org/dist/index.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const v=JSON.parse(s).find(x=>x.version.startsWith('v24.'));if(!v)process.exit(1);console.log(v.version)})")
+          echo "Node sürümü: $V"
+          curl -fsSL -o node.zip "https://nodejs.org/dist/$V/node-$V-win-x64.zip"
+          curl -fsSL -o SHASUMS256.txt "https://nodejs.org/dist/$V/SHASUMS256.txt"
+          grep " node-$V-win-x64.zip\$" SHASUMS256.txt | sed 's/node-.*zip/node.zip/' | sha256sum -c -
+          unzip -q node.zip -d node-x
+          mkdir -p windows/resources/node
+          cp "node-x/node-$V-win-x64/node.exe" "node-x/node-$V-win-x64/LICENSE" windows/resources/node/
+          windows/resources/node/node.exe -v
+      - name: Sunucu bağımlılıkları (ws, pdfkit)
+        working-directory: server
+        shell: bash
+        run: npm ci --omit=dev --no-audit --no-fund
       - name: Programı derle
         working-directory: windows
         shell: bash
         run: |
-          rm -rf app && cp -r ../app/www app
           npm install --no-audit --no-fund
           npm run dist
+          for f in ws/package.json pdfkit/package.json; do test -f "dist/win-unpacked/resources/server/node_modules/$f" || { echo "Paket eksik: $f"; exit 1; }; done
+          test -f dist/win-unpacked/resources/node/node.exe || { echo "node.exe eksik"; exit 1; }
+          test -f dist/win-unpacked/resources/server/public/print.js || { echo "print.js eksik"; exit 1; }
           mkdir -p ../out && cp dist/PiriServis-Kurulum.exe ../out/
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: out/PiriServis-Kurulum.exe }
@@ -61,7 +79,7 @@ jobs:
         run: |
           cd server && npm ci --omit=dev && cd ..
           mkdir -p pkg/PiriServis-Sunucu
-          cp -r server/server.js server/package.json server/node_modules server/kurulum server/KURULUM-Windows.bat server/OKU-BENI.txt pkg/PiriServis-Sunucu/
+          cp -r server/*.js server/fonts server/package.json server/node_modules server/kurulum server/KURULUM-Windows.bat server/OKU-BENI.txt pkg/PiriServis-Sunucu/
           cp -r app/www pkg/PiriServis-Sunucu/public
           mkdir -p out && (cd pkg && zip -qr ../out/PiriServis-Sunucu.zip PiriServis-Sunucu)
       - uses: actions/upload-artifact@v4

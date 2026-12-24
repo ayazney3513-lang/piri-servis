@@ -3,7 +3,7 @@
 set -e
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 DIR=/opt/piri-servis
-PORT=8090
+PORT=8091
 [ "$(id -u)" = 0 ] || { echo "root olarak çalıştırın: sudo bash $0"; exit 1; }
 echo ">> Node.js kontrol ediliyor"
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then
@@ -13,7 +13,7 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
 fi
 echo ">> Dosyalar $DIR klasörüne kopyalanıyor"
 mkdir -p "$DIR"
-cp -r "$SRC"/server.js "$SRC"/package.json "$SRC"/public "$SRC"/node_modules "$DIR"/
+cp -r "$SRC"/server.js "$SRC"/legacy.js "$SRC"/printer.js "$SRC"/fonts "$SRC"/package.json "$SRC"/public "$SRC"/node_modules "$DIR"/
 id piriservis >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin piriservis
 mkdir -p "$DIR/data" && chown -R piriservis:piriservis "$DIR"
 cat > /etc/systemd/system/piri-servis.service <<UNIT

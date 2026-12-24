@@ -1,12 +1,12 @@
 ﻿# Piri Servis - Windows VDS kurulumu
-# Node.js'i indirir, sunucuyu C:\PiriServis klasörüne kurar, 8090 portunu açar,
+# Node.js'i indirir, sunucuyu C:\PiriServis klasörüne kurar, 8091 portunu açar,
 # Windows açılınca otomatik başlamasını ayarlar.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $src  = Split-Path -Parent $PSScriptRoot
 $dir  = 'C:\PiriServis'
-$port = 8090
+$port = 8091
 
 function Adim($t) { Write-Host "`n>> $t" -ForegroundColor Cyan }
 
@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $task = Get-ScheduledTask -TaskName 'PiriServis' -ErrorAction SilentlyContinue
 if ($task) { Stop-ScheduledTask -TaskName 'PiriServis' -ErrorAction SilentlyContinue; Start-Sleep 2 }
 Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir*" } | Stop-Process -Force -ErrorAction SilentlyContinue
-foreach ($x in 'server.js','package.json','public','node_modules','kurulum') {
+foreach ($x in 'server.js','legacy.js','printer.js','fonts','package.json','public','node_modules','kurulum') {
   if (Test-Path "$src\$x") { Copy-Item "$src\$x" $dir -Recurse -Force }
 }
 

@@ -48,7 +48,7 @@ jobs:
           curl -fsSL -o node.zip "https://nodejs.org/dist/$V/node-$V-win-x64.zip"
           curl -fsSL -o SHASUMS256.txt "https://nodejs.org/dist/$V/SHASUMS256.txt"
           grep " node-$V-win-x64.zip\$" SHASUMS256.txt | sed 's/node-.*zip/node.zip/' | sha256sum -c -
-          unzip -q node.zip -d node-x
+          mkdir -p node-x && tar -xf node.zip -C node-x
           mkdir -p windows/resources/node
           cp "node-x/node-$V-win-x64/node.exe" "node-x/node-$V-win-x64/LICENSE" windows/resources/node/
           windows/resources/node/node.exe -v
